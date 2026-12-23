@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { authRequired, adminOnly } = require('../middleware/auth');
+const { notifyAdmins, dateLabel } = require('../lib/notify');
 
 const router = express.Router();
 
@@ -71,6 +72,12 @@ router.post('/', authRequired, async (req, res) => {
     ? (await db.get(`SELECT id FROM shift_requests WHERE requester_id=$1 ORDER BY id DESC LIMIT 1`, [req.user.employeeId])).id
     : r.lastID;
   const created = await db.get(`SELECT * FROM shift_requests WHERE id = $1`, [id]);
+  await notifyAdmins(req.user.employeeId, {
+    type: 'shift_request',
+    message: (name) => `${name} ${type === 'transfer' ? 'asked to transfer their shift on' : 'asked for an extra shift on'} ${dateLabel(resolved.shift_date)}.`
+      + (reason ? ` Reason: ${reason}` : ''),
+    link: '/requests',
+  });
   res.status(201).json(created);
 });
 

@@ -8,6 +8,7 @@ const {
   mondayOfIso,
   availabilityDowFromIso,
 } = require('../lib/shiftTimes');
+const { notifyEmployee, notifyAdmins, clearShiftAlerts, shiftLabel, dateLabel } = require('../lib/notify');
 
 const router = express.Router();
 
@@ -37,6 +38,15 @@ async function isMarkedOff(employeeId, shiftDateIso) {
     [employeeId, weekStart, dow],
   );
   return !!row && !row.available;
+}
+
+function askForApproval(shift) {
+  return notifyEmployee(shift.employee_id, {
+    type: 'shift_approval',
+    message: `You were scheduled for ${shiftLabel(shift.shift_type)} on ${dateLabel(shift.shift_date)}, a day you marked off. Please approve or reject it.`,
+    link: `/schedule?week=${mondayOf(shift.shift_date)}`,
+    ref: `shift-approval:${shift.id}`,
+  });
 }
 
 // GET /api/schedules?week=YYYY-MM-DD  (admin: everyone; employee: self)
@@ -116,6 +126,7 @@ router.post('/', authRequired, adminOnly, async (req, res) => {
     ? (await db.get(`SELECT id FROM schedules WHERE employee_id=$1 AND shift_date=$2 AND start_time=$3 ORDER BY id DESC LIMIT 1`, [employee_id, shift_date, start_time])).id
     : result.lastID;
   const created = await db.get(`SELECT * FROM schedules WHERE id = $1`, [id]);
+  if (employeeApproval === 'pending') await askForApproval(created);
   res.status(201).json(created);
 });
 
@@ -137,10 +148,15 @@ router.patch('/:id', authRequired, adminOnly, async (req, res) => {
     start_time = computed.start_time;
     end_time = computed.end_time;
 
-    // Only re-check the off-day approval gate if the employee or the date
-    // actually changed — those are the only two things that can change
-    // whether this employee is marked off for this shift.
-    if (employee_id || shift_date) {
+    // Only re-check the off-day approval gate if the employee, date or shift
+    // type actually changed. The edit form always sends all three, so compare
+    // values: editing just the notes or break must not undo an approval the
+    // employee already gave.
+    if (
+      Number(effectiveEmployee) !== Number(current.employee_id)
+      || effectiveDate !== current.shift_date
+      || effectiveType !== current.shift_type
+    ) {
       employeeApproval = (await isMarkedOff(effectiveEmployee, effectiveDate)) ? 'pending' : null;
     }
   }
@@ -168,6 +184,10 @@ router.patch('/:id', authRequired, adminOnly, async (req, res) => {
   }
 
   const updated = await db.get(`SELECT * FROM schedules WHERE id = $1`, [req.params.id]);
+  if (employeeApproval !== undefined) {
+    await clearShiftAlerts(req.params.id);
+    if (employeeApproval === 'pending') await askForApproval(updated);
+  }
   res.json(updated);
 });
 
@@ -187,12 +207,23 @@ router.patch('/:id/employee-approval', authRequired, async (req, res) => {
     return res.status(400).json({ error: 'This shift is not awaiting your approval' });
   }
 
+  const tellAdmins = () => notifyAdmins(row.employee_id, {
+    type: 'shift_response',
+    message: (name) => (decision === 'approved'
+      ? `${name} approved the ${shiftLabel(row.shift_type)} shift on ${dateLabel(row.shift_date)}.`
+      : `${name} rejected the ${shiftLabel(row.shift_type)} shift on ${dateLabel(row.shift_date)}. It was removed from the schedule.`),
+    link: `/schedule?week=${mondayOf(row.shift_date)}`,
+  });
+  await clearShiftAlerts(row.id);
+
   if (decision === 'rejected') {
     await db.run(`DELETE FROM schedules WHERE id = $1`, [req.params.id]);
+    await tellAdmins();
     return res.json({ ok: true, deleted: true });
   }
 
   await db.run(`UPDATE schedules SET employee_approval = 'approved' WHERE id = $1`, [req.params.id]);
+  await tellAdmins();
   const updated = await db.get(`SELECT * FROM schedules WHERE id = $1`, [req.params.id]);
   res.json(updated);
 });
@@ -212,6 +243,7 @@ router.delete('/:id', authRequired, adminOnly, async (req, res) => {
     [req.params.id],
   );
   await db.run(`DELETE FROM schedules WHERE id = $1`, [req.params.id]);
+  await clearShiftAlerts(req.params.id);
   res.json({ ok: true });
 });
 

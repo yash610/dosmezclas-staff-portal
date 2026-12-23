@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { isoDate, mondayOf, DAY_NAMES, shiftTimeLabel, SHIFT_TYPE_LABEL } from '../lib/dates.js';
+import { initialWeek, isoDate, mondayOf, DAY_NAMES, shiftTimeLabel, SHIFT_TYPE_LABEL } from '../lib/dates.js';
 import Badge from '../components/Badge.jsx';
 
 const SHIFT_LABELS = SHIFT_TYPE_LABEL;
 
 // ─── Admin view ───────────────────────────────────────────────────────────────
 function AdminAvailability() {
-  const [weekStart, setWeekStart] = useState(isoDate(mondayOf()));
+  const [searchParams] = useSearchParams();
+  const [weekStart, setWeekStart] = useState(() => initialWeek(searchParams));
   const [grid, setGrid] = useState({});
   const [employees, setEmployees] = useState([]);
   const [busyId, setBusyId] = useState(null);

@@ -11,6 +11,8 @@ import Schedule from './pages/Schedule.jsx';
 import Availability from './pages/Availability.jsx';
 import Requests from './pages/Requests.jsx';
 import Reports from './pages/Reports.jsx';
+import Notifications from './pages/Notifications.jsx';
+import { NotificationProvider } from './context/NotificationContext.jsx';
 
 function Private({ children, role }) {
   const { user, loading } = useAuth();
@@ -33,7 +35,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      <Route path="/" element={<Private><Layout /></Private>}>
+      <Route path="/" element={<Private><NotificationProvider><Layout /></NotificationProvider></Private>}>
         <Route index element={<HomeRedirect />} />
 
         {/* Admin */}
@@ -42,6 +44,7 @@ export default function App() {
         <Route path="schedule" element={<Private><Schedule /></Private>} />
         <Route path="requests" element={<Private><Requests /></Private>} />
         <Route path="reports" element={<Private><Reports /></Private>} />
+        <Route path="notifications" element={<Private><Notifications /></Private>} />
 
         {/* Employee */}
         <Route path="me" element={<Private><EmployeeDashboard /></Private>} />

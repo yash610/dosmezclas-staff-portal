@@ -96,6 +96,19 @@ const statements = [
     break_minutes INTEGER DEFAULT 0,
     notes TEXT
   )`,
+
+  `CREATE TABLE IF NOT EXISTS notifications (
+    id ${pkAuto},
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    message TEXT NOT NULL,
+    link TEXT,
+    ref TEXT,
+    read_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT ${now}
+  )`,
+
+  `CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, id)`,
 ];
 
 const defaultRoles = ['Waiter', 'Bartender', 'Manager', 'Chipper', 'Cook', 'Dishwasher'];

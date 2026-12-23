@@ -15,6 +15,12 @@ export function mondayOf(date = new Date()) {
   return d;
 }
 
+// Week to open first: ?week=YYYY-MM-DD from a notification link, else this week.
+export function initialWeek(searchParams) {
+  const w = searchParams.get('week');
+  return /^\d{4}-\d{2}-\d{2}$/.test(w || '') ? w : isoDate(mondayOf());
+}
+
 export function addDays(date, n) {
   const d = new Date(date);
   d.setDate(d.getDate() + n);

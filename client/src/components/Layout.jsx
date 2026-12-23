@@ -1,6 +1,16 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useNotifications } from '../context/NotificationContext.jsx';
 import Brand from './Brand.jsx';
+
+function UnreadCount({ count, className = '' }) {
+  if (!count) return null;
+  return (
+    <span className={`min-w-[20px] h-5 px-1.5 rounded-full bg-accent-orange text-white text-[11px] font-bold inline-flex items-center justify-center ${className}`}>
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
 
 const adminLinks = [
   { to: '/admin',        label: 'Dashboard',    icon: '🏠' },
@@ -21,6 +31,7 @@ const employeeLinks = [
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const { unread } = useNotifications();
   const navigate = useNavigate();
   const links = user?.role === 'admin' ? adminLinks : employeeLinks;
 
@@ -39,6 +50,11 @@ export default function Layout() {
               <span>{l.label}</span>
             </NavLink>
           ))}
+          <NavLink to="/notifications" className={({isActive}) => `nav-link ${isActive ? 'active' : ''}`}>
+            <span className="text-lg">🔔</span>
+            <span>Notifications</span>
+            <UnreadCount count={unread} className="ml-auto" />
+          </NavLink>
         </nav>
         <div className="mt-auto pt-6 border-t border-white/10">
           <div className="text-sm text-cream/80 px-2">
@@ -57,10 +73,16 @@ export default function Layout() {
       {/* Top bar — mobile */}
       <header className="md:hidden flex items-center justify-between p-4 bg-charcoal-800 border-b border-white/5">
         <Brand compact />
-        <button
-          onClick={() => { logout(); navigate('/login'); }}
-          className="text-cream/70 text-sm px-3 py-1 rounded-full border border-cream/20"
-        >Sign out</button>
+        <div className="flex items-center gap-3">
+          <NavLink to="/notifications" aria-label={`Notifications, ${unread} unread`} className="relative text-xl leading-none p-1">
+            🔔
+            <UnreadCount count={unread} className="absolute -top-2 -right-2" />
+          </NavLink>
+          <button
+            onClick={() => { logout(); navigate('/login'); }}
+            className="text-cream/70 text-sm px-3 py-1 rounded-full border border-cream/20 whitespace-nowrap"
+          >Sign out</button>
+        </div>
       </header>
 
       {/* Main */}

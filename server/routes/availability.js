@@ -6,6 +6,7 @@ const {
   computeShiftTimes,
   weekdayLabelFromAvailabilityIndex,
 } = require('../lib/shiftTimes');
+const { notifyAdmins, shiftLabel, dateLabel } = require('../lib/notify');
 
 const router = express.Router();
 
@@ -85,6 +86,10 @@ router.post('/', authRequired, async (req, res) => {
   }
   const ws = mondayOf(week_start);
 
+  // What to tell the managers once everything is saved.
+  const changes = [];
+  let isUpdate = false;
+
   for (const d of days) {
     const { day_of_week, notes } = d;
     const shiftType = normalizeShiftType(d.shift_type);
@@ -108,6 +113,14 @@ router.post('/', authRequired, async (req, res) => {
     // no longer valid for the new selection, so undo it before overwriting.
     // Delete the availability row (the thing pointing at the schedule) before
     // deleting the schedule itself, so we never trip a foreign key error.
+    const dayLabel = dateLabel(addDaysIso(ws, day_of_week));
+    if (existing) {
+      isUpdate = true;
+      changes.push(`${dayLabel}: ${shiftLabel(existing.shift_type)} to ${shiftLabel(shiftType)}`
+        + (existing.schedule_id ? ' (approved shift removed)' : ''));
+    } else {
+      changes.push(`${dayLabel}: ${shiftLabel(shiftType)}`);
+    }
     if (existing) {
       await db.run(`DELETE FROM availability WHERE id=$1`, [existing.id]);
       if (existing.schedule_id) {
@@ -119,6 +132,15 @@ router.post('/', authRequired, async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', NULL)`,
       [req.user.employeeId, ws, day_of_week, available, shiftType, start_time, end_time, notes || null],
     );
+  }
+
+  // One notification per submission, and none when only notes were touched.
+  if (changes.length) {
+    await notifyAdmins(req.user.employeeId, {
+      type: 'availability',
+      message: (name) => `${name} ${isUpdate ? 'changed their' : 'submitted'} availability. ${changes.join('; ')}.`,
+      link: `/availability?week=${ws}`,
+    });
   }
   res.json({ ok: true, week_start: ws });
 });

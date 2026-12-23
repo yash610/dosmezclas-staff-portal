@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { addDays, isoDate, mondayOf, weekDays, hoursBetween, shiftTimeLabel } from '../lib/dates.js';
+import { addDays, initialWeek, isoDate, mondayOf, weekDays, hoursBetween, shiftTimeLabel } from '../lib/dates.js';
 import Modal from '../components/Modal.jsx';
 import { POSITIONS } from '../lib/positions.js';
 
@@ -43,7 +44,8 @@ const blankShift = {
 export default function Schedule() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const [weekStart, setWeekStart] = useState(isoDate(mondayOf()));
+  const [searchParams] = useSearchParams();
+  const [weekStart, setWeekStart] = useState(() => initialWeek(searchParams));
   const [data, setData] = useState({ shifts: [] });
   const [employees, setEmployees] = useState([]);
   const [editing, setEditing] = useState(null); // shift object | 'new' | null
