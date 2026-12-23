@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { addDays, isoDate, mondayOf, weekDays, hoursBetween, shiftTimeLabel, SHIFT_TYPE_LABEL } from '../lib/dates.js';
+import { addDays, isoDate, mondayOf, weekDays, hoursBetween, shiftTimeLabel } from '../lib/dates.js';
 import Modal from '../components/Modal.jsx';
 import { POSITIONS } from '../lib/positions.js';
 
@@ -10,6 +10,30 @@ const SHIFT_TYPES = [
   { value: 'dinner', label: 'Dinner' },
   { value: 'both', label: 'Both' },
 ];
+
+// The two halves of the day shown as separate sections on the schedule.
+const SECTIONS = [
+  { value: 'lunch', label: 'Lunch' },
+  { value: 'dinner', label: 'Dinner' },
+];
+const LUNCH_END = '15:00';
+
+// A "both" shift is one record, but it appears in both sections. Older shifts
+// saved without a type are placed by their start time.
+function inSection(shift, section) {
+  if (shift.shift_type === 'both') return true;
+  const type = shift.shift_type || ((shift.start_time || '') < LUNCH_END ? 'lunch' : 'dinner');
+  return type === section;
+}
+
+// Hours to show on a card. For a "both" shift the two cards add up to the
+// shift's real total, with the break taken from the dinner half.
+function sectionHours(shift, section) {
+  const total = hoursBetween(shift.start_time, shift.end_time, shift.break_minutes);
+  if (shift.shift_type !== 'both') return total;
+  const lunch = Math.min(total, hoursBetween(shift.start_time, LUNCH_END));
+  return section === 'lunch' ? lunch : total - lunch;
+}
 
 const blankShift = {
   employee_id: '', shift_date: '', shift_type: 'dinner',
@@ -45,8 +69,8 @@ export default function Schedule() {
     setWeekStart(isoDate(addDays(new Date(weekStart + 'T00:00:00'), delta * 7)));
   }
 
-  function startNew(dateIso) {
-    setForm({ ...blankShift, shift_date: dateIso || days[0].iso, employee_id: employees[0]?.id || '' });
+  function startNew(dateIso, shiftType = 'dinner') {
+    setForm({ ...blankShift, shift_date: dateIso || days[0].iso, employee_id: employees[0]?.id || '', shift_type: shiftType });
     setEditing('new'); setShiftErr('');
   }
   function startEdit(s) {
@@ -109,9 +133,10 @@ export default function Schedule() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
+      {/* Subgrid keeps the lunch/dinner divider at the same height across all days */}
+      <div className="grid grid-cols-1 md:grid-cols-7 md:grid-rows-[auto_auto_1fr] gap-3 md:gap-y-0">
         {days.map((d) => (
-          <div key={d.iso} className="card-dark">
+          <div key={d.iso} className="card-dark md:p-3 md:row-span-3 md:grid md:grid-cols-[minmax(0,1fr)] md:grid-rows-subgrid">
             <div className="flex items-baseline justify-between mb-2">
               <div>
                 <div className="text-cream/60 text-xs uppercase tracking-wider">{d.label}</div>
@@ -119,77 +144,84 @@ export default function Schedule() {
               </div>
               <div className="text-cream/40 text-xs">{d.month}</div>
             </div>
-            <div className="space-y-2">
-              {(grouped[d.iso] || []).map((s) => {
-                const pending = s.employee_approval === 'pending';
-                return (
-                  <div
-                    key={s.id}
-                    className={`rounded-2xl transition ${pending ? 'border-2 border-dashed border-accent-orange/60 bg-cream/60' : 'bg-cream shadow-warm'}`}
-                  >
-                    <button
-                      onClick={() => isAdmin && startEdit(s)}
-                      className={`block w-full text-left p-3 ${isAdmin ? 'hover:scale-[1.01]' : 'cursor-default'} ${pending ? 'text-clay/60' : 'text-clay'}`}
-                    >
-                      <div className="flex justify-between items-start gap-2">
-                        <div>
-                          <div className="font-semibold text-sm">{s.full_name}</div>
+            {SECTIONS.map((section) => {
+              const shifts = (grouped[d.iso] || []).filter((s) => inSection(s, section.value));
+              return (
+                <div
+                  key={section.value}
+                  className={section.value === 'dinner' ? 'mt-3 pt-3 border-t-2 border-accent-orange/50' : ''}
+                >
+                  <div className="text-accent-orange text-[11px] font-bold uppercase tracking-wider mb-2">{section.label}</div>
+                  <div className="space-y-2">
+                  {shifts.map((s) => {
+                    const isBoth = s.shift_type === 'both';
+                    const pending = s.employee_approval === 'pending';
+                    return (
+                      <div
+                        key={s.id}
+                        className={`rounded-2xl transition ${pending ? 'border-2 border-dashed border-accent-orange/60 bg-cream/60' : 'bg-cream shadow-warm'}`}
+                      >
+                        <button
+                          onClick={() => isAdmin && startEdit(s)}
+                          className={`block w-full text-left p-3 ${isAdmin ? 'hover:scale-[1.01]' : 'cursor-default'} ${pending ? 'text-clay/60' : 'text-clay'}`}
+                        >
+                          <div className="font-semibold text-sm break-words">{s.full_name}</div>
                           <div className="text-clay/60 text-xs">{s.position || s.role_name || '—'}</div>
-                        </div>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-orange/20 text-accent-orange font-semibold whitespace-nowrap">
-                          {hoursBetween(s.start_time, s.end_time, s.break_minutes).toFixed(1)}h
-                        </span>
-                      </div>
-                      <div className="mt-1 flex items-center gap-1.5">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-clay/10 text-clay/70 font-semibold">
-                          {SHIFT_TYPE_LABEL[s.shift_type] || 'Shift'}
-                        </span>
-                        <span className="text-xs font-semibold">{shiftTimeLabel(s.shift_type, d.label) || `${s.start_time?.slice(0,5)} – ${s.end_time?.slice(0,5)}`}</span>
-                      </div>
-                    </button>
-                    {pending && (
-                      <div className="px-3 pb-3">
-                        {isAdmin ? (
-                          <div className="border-t border-clay/10 pt-2">
-                            <span className="inline-block px-2 py-0.5 rounded-full bg-accent-orange text-white text-[10px] font-bold uppercase tracking-wide">
-                              Awaiting employee approval
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-semibold whitespace-nowrap">
+                              {shiftTimeLabel(isBoth ? section.value : s.shift_type, d.label) || `${s.start_time?.slice(0,5)} – ${s.end_time?.slice(0,5)}`}
+                            </span>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-orange/20 text-accent-orange font-semibold whitespace-nowrap">
+                              {sectionHours(s, section.value).toFixed(1)}h
                             </span>
                           </div>
-                        ) : (
-                          <div className="border-t border-clay/10 pt-2 space-y-1.5">
-                            <span className="inline-block px-2 py-0.5 rounded-full bg-accent-orange text-white text-[10px] font-bold uppercase tracking-wide">
-                              Needs your approval
-                            </span>
-                            <div className="text-xs text-clay font-medium">Manager assigned you this shift on a day you're off.</div>
-                            <div className="flex gap-1.5">
-                              <button
-                                disabled={busyId === s.id}
-                                onClick={() => respond(s.id, 'approved')}
-                                className="text-xs px-3 py-1.5 rounded-full bg-accent-green text-white font-bold hover:opacity-90 disabled:opacity-50"
-                              >Approve</button>
-                              <button
-                                disabled={busyId === s.id}
-                                onClick={() => respond(s.id, 'rejected')}
-                                className="text-xs px-3 py-1.5 rounded-full bg-accent-red text-white font-bold hover:opacity-90 disabled:opacity-50"
-                              >Reject</button>
-                            </div>
+                        </button>
+                        {pending && (
+                          <div className="px-3 pb-3">
+                            {isAdmin ? (
+                              <div className="border-t border-clay/10 pt-2">
+                                <span className="inline-block px-2 py-0.5 rounded-full bg-accent-orange text-white text-[10px] font-bold uppercase tracking-wide">
+                                  Awaiting employee approval
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="border-t border-clay/10 pt-2 space-y-1.5">
+                                <span className="inline-block px-2 py-0.5 rounded-full bg-accent-orange text-white text-[10px] font-bold uppercase tracking-wide">
+                                  Needs your approval
+                                </span>
+                                <div className="text-xs text-clay font-medium">Manager assigned you this shift on a day you're off.{isBoth && ' Your answer covers both lunch and dinner.'}</div>
+                                <div className="flex flex-wrap gap-1.5">
+                                  <button
+                                    disabled={busyId === s.id}
+                                    onClick={() => respond(s.id, 'approved')}
+                                    className="text-xs px-3 py-1.5 rounded-full bg-accent-green text-white font-bold hover:opacity-90 disabled:opacity-50"
+                                  >Approve</button>
+                                  <button
+                                    disabled={busyId === s.id}
+                                    onClick={() => respond(s.id, 'rejected')}
+                                    className="text-xs px-3 py-1.5 rounded-full bg-accent-red text-white font-bold hover:opacity-90 disabled:opacity-50"
+                                  >Reject</button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
-                    )}
+                    );
+                  })}
+                  {isAdmin && (
+                    <button
+                      onClick={() => startNew(d.iso, section.value)}
+                      className="w-full rounded-2xl py-2 text-cream/40 hover:text-cream hover:bg-white/5 text-xs"
+                    >+ Add</button>
+                  )}
+                  {!shifts.length && !isAdmin && (
+                    <div className="text-cream/40 text-xs italic">No shift</div>
+                  )}
                   </div>
-                );
-              })}
-              {isAdmin && (
-                <button
-                  onClick={() => startNew(d.iso)}
-                  className="w-full rounded-2xl py-2 text-cream/40 hover:text-cream hover:bg-white/5 text-xs"
-                >+ Add</button>
-              )}
-              {!(grouped[d.iso] || []).length && !isAdmin && (
-                <div className="text-cream/40 text-xs italic">No shift</div>
-              )}
-            </div>
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>
