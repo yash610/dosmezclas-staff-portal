@@ -3,6 +3,7 @@
 // (autoincrement, boolean defaults, IF NOT EXISTS on triggers, etc.).
 
 const db = require('./index');
+const { NEW_HOURS_FROM, computeShiftTimes, mondayOfIso } = require('../lib/shiftTimes');
 
 const isPg = db.client === 'pg';
 
@@ -131,6 +132,34 @@ async function addColumnIfMissing(table, columnDef) {
   }
 }
 
+// Moves shifts and availability already saved for dates on or after the hours
+// change onto the new hours. Only rows still on the old start times (10:00 or
+// 15:00, which the new hours never use) match, so later runs find nothing.
+async function applyNewHours() {
+  const outdated = `shift_type IN ('lunch','dinner','both') AND start_time IN ('10:00','15:00')`;
+  const shifts = await db.query(
+    `SELECT id, shift_date, shift_type FROM schedules WHERE shift_date >= $1 AND ${outdated}`,
+    [NEW_HOURS_FROM],
+  );
+  for (const s of shifts) {
+    const t = computeShiftTimes(s.shift_date, s.shift_type);
+    await db.run(`UPDATE schedules SET start_time=$1, end_time=$2 WHERE id=$3`, [t.start_time, t.end_time, s.id]);
+  }
+
+  const days = await db.query(
+    `SELECT id, week_start, day_of_week, shift_type FROM availability WHERE week_start >= $1 AND ${outdated}`,
+    [mondayOfIso(NEW_HOURS_FROM)],
+  );
+  for (const a of days) {
+    const d = new Date(a.week_start + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + a.day_of_week);
+    const iso = d.toISOString().slice(0, 10);
+    if (iso < NEW_HOURS_FROM) continue;
+    const t = computeShiftTimes(iso, a.shift_type);
+    await db.run(`UPDATE availability SET start_time=$1, end_time=$2 WHERE id=$3`, [t.start_time, t.end_time, a.id]);
+  }
+}
+
 async function migrate() {
   for (const sql of statements) {
     await db.exec(sql);
@@ -147,6 +176,8 @@ async function migrate() {
   // the shift sits in this column as 'pending' until the employee approves
   // or rejects it themselves.
   await addColumnIfMissing('schedules', 'employee_approval TEXT');
+
+  await applyNewHours();
 
   // Seed default roles if not present
   for (const name of defaultRoles) {

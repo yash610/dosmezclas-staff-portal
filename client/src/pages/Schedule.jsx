@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { addDays, initialWeek, isoDate, mondayOf, weekDays, hoursBetween, shiftTimeLabel } from '../lib/dates.js';
+import { addDays, initialWeek, isoDate, mondayOf, weekDays, hoursBetween, shiftTimeLabel, lunchEndFor, timeRange } from '../lib/dates.js';
 import Modal from '../components/Modal.jsx';
 import { POSITIONS } from '../lib/positions.js';
 
@@ -17,13 +17,12 @@ const SECTIONS = [
   { value: 'lunch', label: 'Lunch' },
   { value: 'dinner', label: 'Dinner' },
 ];
-const LUNCH_END = '15:00';
 
 // A "both" shift is one record, but it appears in both sections. Older shifts
 // saved without a type are placed by their start time.
 function inSection(shift, section) {
   if (shift.shift_type === 'both') return true;
-  const type = shift.shift_type || ((shift.start_time || '') < LUNCH_END ? 'lunch' : 'dinner');
+  const type = shift.shift_type || ((shift.start_time || '') < lunchEndFor(shift.shift_date) ? 'lunch' : 'dinner');
   return type === section;
 }
 
@@ -32,8 +31,15 @@ function inSection(shift, section) {
 function sectionHours(shift, section) {
   const total = hoursBetween(shift.start_time, shift.end_time, shift.break_minutes);
   if (shift.shift_type !== 'both') return total;
-  const lunch = Math.min(total, hoursBetween(shift.start_time, LUNCH_END));
+  const lunch = Math.min(total, hoursBetween(shift.start_time, lunchEndFor(shift.shift_date)));
   return section === 'lunch' ? lunch : total - lunch;
+}
+
+// The part of the shift to show in a section, from its saved times.
+function sectionTimes(shift, section) {
+  const change = lunchEndFor(shift.shift_date);
+  if (shift.shift_type !== 'both') return timeRange(shift.start_time, shift.end_time);
+  return section === 'lunch' ? timeRange(shift.start_time, change) : timeRange(change, shift.end_time);
 }
 
 const blankShift = {
@@ -152,11 +158,6 @@ export default function Schedule() {
     }
   }
 
-  function dayLabelFor(iso) {
-    const d = days.find((x) => x.iso === iso);
-    return d ? d.label : '';
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex items-end justify-between flex-wrap gap-3">
@@ -224,7 +225,7 @@ export default function Schedule() {
                           <div className="text-clay/60 text-xs">{s.position || s.role_name || '—'}</div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             <span className="text-xs font-semibold whitespace-nowrap">
-                              {shiftTimeLabel(isBoth ? section.value : s.shift_type, d.label) || `${s.start_time?.slice(0,5)} – ${s.end_time?.slice(0,5)}`}
+                              {sectionTimes(s, section.value)}
                             </span>
                             <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-orange/20 text-accent-orange font-semibold whitespace-nowrap">
                               {sectionHours(s, section.value).toFixed(1)}h
@@ -356,7 +357,7 @@ export default function Schedule() {
             </div>
             {form.shift_date && form.shift_type && (
               <div className="text-clay/50 text-xs mt-1.5">
-                {shiftTimeLabel(form.shift_type, dayLabelFor(form.shift_date) || new Date(form.shift_date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }))}
+                {shiftTimeLabel(form.shift_type, form.shift_date)}
               </div>
             )}
           </div>

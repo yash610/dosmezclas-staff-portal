@@ -4,7 +4,6 @@ const { authRequired, adminOnly } = require('../middleware/auth');
 const {
   SHIFT_TYPES,
   computeShiftTimes,
-  weekdayLabelFromAvailabilityIndex,
 } = require('../lib/shiftTimes');
 const { notifyAdmins, shiftLabel, dateLabel } = require('../lib/notify');
 const { closuresForWeek, closedMessage } = require('../lib/closures');
@@ -97,8 +96,7 @@ router.post('/', authRequired, async (req, res) => {
     if (closedDays.has(Number(day_of_week))) continue; // closed: nothing to submit
     const shiftType = normalizeShiftType(d.shift_type);
     const available = shiftType ? 1 : 0; // node:sqlite can't bind raw booleans; 1/0 works on both engines
-    const weekday = weekdayLabelFromAvailabilityIndex(day_of_week);
-    const { start_time, end_time } = computeShiftTimes(weekday, shiftType);
+    const { start_time, end_time } = computeShiftTimes(addDaysIso(ws, day_of_week), shiftType);
 
     const existing = await db.get(
       `SELECT * FROM availability WHERE employee_id=$1 AND week_start=$2 AND day_of_week=$3`,

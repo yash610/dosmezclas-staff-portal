@@ -6,7 +6,7 @@ import Modal from '../components/Modal.jsx';
 import { fmtTime, isoDate, mondayOf } from '../lib/dates.js';
 import { POSITIONS } from '../lib/positions.js';
 
-const blankExtra = { type: 'extra', shift_date: '', start_time: '17:00', end_time: '22:00', position: '', reason: '' };
+const blankExtra = { type: 'extra', shift_date: '', start_time: '16:00', end_time: '21:00', position: '', reason: '' };
 
 export default function Requests() {
   const { user } = useAuth();

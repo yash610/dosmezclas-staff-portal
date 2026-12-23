@@ -4,7 +4,6 @@ const { authRequired, adminOnly } = require('../middleware/auth');
 const {
   SHIFT_TYPES,
   computeShiftTimes,
-  weekdayLabelFromIso,
   mondayOfIso,
   availabilityDowFromIso,
 } = require('../lib/shiftTimes');
@@ -117,7 +116,7 @@ router.post('/', authRequired, adminOnly, async (req, res) => {
   }
   const closed = await closedMessage(shift_date);
   if (closed) return res.status(400).json({ error: closed });
-  const { start_time, end_time } = computeShiftTimes(weekdayLabelFromIso(shift_date), shift_type);
+  const { start_time, end_time } = computeShiftTimes(shift_date, shift_type);
   const employeeApproval = (await isMarkedOff(employee_id, shift_date)) ? 'pending' : null;
 
   const result = await db.run(
@@ -152,7 +151,7 @@ router.patch('/:id', authRequired, adminOnly, async (req, res) => {
     }
     const effectiveType = shift_type || current.shift_type;
     const effectiveEmployee = employee_id || current.employee_id;
-    const computed = computeShiftTimes(weekdayLabelFromIso(effectiveDate), effectiveType);
+    const computed = computeShiftTimes(effectiveDate, effectiveType);
     start_time = computed.start_time;
     end_time = computed.end_time;
 

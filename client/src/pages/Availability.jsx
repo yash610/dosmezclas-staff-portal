@@ -2,10 +2,15 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { initialWeek, weekOf, isoDate, mondayOf, DAY_NAMES, shiftTimeLabel, SHIFT_TYPE_LABEL } from '../lib/dates.js';
+import { addDays, initialWeek, weekOf, isoDate, mondayOf, DAY_NAMES, shiftTimeLabel, SHIFT_TYPE_LABEL } from '../lib/dates.js';
 import Badge from '../components/Badge.jsx';
 
 const SHIFT_LABELS = SHIFT_TYPE_LABEL;
+
+// ISO date of day i (0=Mon..6=Sun) in the week.
+function dateAt(weekStart, i) {
+  return isoDate(addDays(new Date(weekStart + 'T00:00:00'), i));
+}
 
 // Closed days for the week, keyed by day index (0=Mon..6=Sun).
 function useClosures(weekStart) {
@@ -135,7 +140,7 @@ function AdminAvailability() {
                             <span className="inline-block px-2 py-0.5 rounded-full bg-accent-green/20 text-accent-green text-xs font-semibold">
                               {SHIFT_LABELS[day.shift_type] || 'Available'}
                             </span>
-                            <div className="text-clay/60 text-xs">{shiftTimeLabel(day.shift_type, DAY_NAMES[i])}</div>
+                            <div className="text-clay/60 text-xs">{shiftTimeLabel(day.shift_type, dateAt(weekStart, i))}</div>
                             {day.notes && <div className="text-clay/40 text-xs italic">{day.notes}</div>}
                             <div><Badge status={day.status} /></div>
                             {day.status === 'pending' && (
@@ -287,7 +292,7 @@ function EmployeeAvailability() {
               </div>
 
               <div className="col-span-6 sm:col-span-3 text-xs text-clay/50">
-                {row.shift_type ? shiftTimeLabel(row.shift_type, DAY_NAMES[i]) : '—'}
+                {row.shift_type ? shiftTimeLabel(row.shift_type, dateAt(weekStart, i)) : '—'}
               </div>
 
               <input

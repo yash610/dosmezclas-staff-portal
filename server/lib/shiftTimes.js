@@ -2,30 +2,52 @@
 // ever pick a shift TYPE (lunch / dinner / both) — the actual clock times are
 // derived here so they can never drift out of sync between availability and
 // the schedule.
-//
-// Lunch is the same every day. Dinner varies by day of week:
-//   Mon–Thu : 3:00 PM – 9:00 PM
-//   Fri–Sat : 3:00 PM – 10:00 PM
-//   Sun     : 3:00 PM – 8:00 PM
 
-const LUNCH = { start_time: '10:00', end_time: '15:00' };
+// Restaurant hours by weekday (0=Sun..6=Sat): [lunch start, lunch end = dinner
+// start, dinner end]. Each period applies from its date onward, so shifts that
+// were already worked keep the hours in force at the time.
+// To change hours, add a new period at the top. Keep client/src/lib/dates.js in sync.
+const NEW_HOURS_FROM = '2026-12-24';
+const PERIODS = [
+  {
+    from: NEW_HOURS_FROM,
+    days: {
+      0: ['11:30', '16:00', '20:00'], // Sun
+      1: ['10:30', '16:00', '21:00'], // Mon (closed; kept so old records still resolve)
+      2: ['10:30', '16:00', '21:00'], // Tue
+      3: ['10:30', '16:00', '21:00'], // Wed
+      4: ['10:30', '16:00', '21:00'], // Thu
+      5: ['10:30', '16:00', '22:00'], // Fri
+      6: ['11:30', '16:00', '22:00'], // Sat
+    },
+  },
+  {
+    from: '0000-00-00',
+    days: {
+      0: ['10:00', '15:00', '20:00'],
+      1: ['10:00', '15:00', '21:00'],
+      2: ['10:00', '15:00', '21:00'],
+      3: ['10:00', '15:00', '21:00'],
+      4: ['10:00', '15:00', '21:00'],
+      5: ['10:00', '15:00', '22:00'],
+      6: ['10:00', '15:00', '22:00'],
+    },
+  },
+];
 
-// weekday: 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat'
-function dinnerTimes(weekday) {
-  if (weekday === 'Sun') return { start_time: '15:00', end_time: '20:00' };
-  if (weekday === 'Fri' || weekday === 'Sat') return { start_time: '15:00', end_time: '22:00' };
-  return { start_time: '15:00', end_time: '21:00' }; // Mon–Thu
+function hoursFor(iso) {
+  return PERIODS.find((p) => iso >= p.from).days[new Date(iso + 'T00:00:00Z').getUTCDay()];
 }
 
 const SHIFT_TYPES = ['lunch', 'dinner', 'both'];
 
-// Returns { start_time, end_time } for a given weekday + shift type, or
-// { start_time: null, end_time: null } if shiftType isn't one of the three
-// valid values (i.e. the employee marked themselves unavailable that day).
-function computeShiftTimes(weekday, shiftType) {
-  if (shiftType === 'lunch') return { ...LUNCH };
-  if (shiftType === 'dinner') return dinnerTimes(weekday);
-  if (shiftType === 'both') return { start_time: LUNCH.start_time, end_time: dinnerTimes(weekday).end_time };
+// Returns { start_time, end_time } for a date + shift type, or nulls if
+// shiftType isn't valid (i.e. the employee marked themselves unavailable).
+function computeShiftTimes(iso, shiftType) {
+  const [lunchStart, change, dinnerEnd] = hoursFor(iso);
+  if (shiftType === 'lunch') return { start_time: lunchStart, end_time: change };
+  if (shiftType === 'dinner') return { start_time: change, end_time: dinnerEnd };
+  if (shiftType === 'both') return { start_time: lunchStart, end_time: dinnerEnd };
   return { start_time: null, end_time: null };
 }
 
@@ -34,14 +56,6 @@ const JS_DOW_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function weekdayLabelFromIso(iso) {
   return JS_DOW_LABELS[new Date(iso + 'T00:00:00Z').getUTCDay()];
-}
-
-// Maps the availability table's day_of_week index (0=Mon..6=Sun, matching
-// the client's DAY_NAMES order) to our weekday label.
-const AVAILABILITY_DOW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-function weekdayLabelFromAvailabilityIndex(dayOfWeek) {
-  return AVAILABILITY_DOW_LABELS[dayOfWeek];
 }
 
 // Monday (ISO date) of the week containing the given ISO date.
@@ -54,19 +68,17 @@ function mondayOfIso(iso) {
 }
 
 // Converts an ISO date to the availability table's day_of_week index
-// (0=Mon..6=Sun), the inverse of weekdayLabelFromAvailabilityIndex.
+// (0=Mon..6=Sun).
 function availabilityDowFromIso(iso) {
   const jsDow = new Date(iso + 'T00:00:00Z').getUTCDay(); // 0=Sun..6=Sat
   return jsDow === 0 ? 6 : jsDow - 1;
 }
 
 module.exports = {
-  LUNCH,
+  NEW_HOURS_FROM,
   SHIFT_TYPES,
-  dinnerTimes,
   computeShiftTimes,
   weekdayLabelFromIso,
-  weekdayLabelFromAvailabilityIndex,
   mondayOfIso,
   availabilityDowFromIso,
 };

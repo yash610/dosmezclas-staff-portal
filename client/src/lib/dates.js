@@ -66,19 +66,58 @@ export function hoursBetween(start, end, breakMin = 0) {
 
 export const DAY_NAMES = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
-// Display-only helpers mirroring server/lib/shiftTimes.js. The backend is
-// still the source of truth for the actual stored times — these just let the
-// UI show the right window before/without a round trip to the server.
-export function dinnerWindowLabel(weekdayAbbr) {
-  if (weekdayAbbr === 'Sun') return '3:00p – 8:00p';
-  if (weekdayAbbr === 'Fri' || weekdayAbbr === 'Sat') return '3:00p – 10:00p';
-  return '3:00p – 9:00p'; // Mon–Thu
+// Restaurant hours by weekday (0=Sun..6=Sat): [lunch start, lunch end = dinner
+// start, dinner end]. Each period applies from its date onward, so shifts that
+// were already worked keep the hours in force at the time.
+// To change hours, add a new period at the top. Keep server/lib/shiftTimes.js in sync.
+// The server decides the stored times; this copy is for display.
+const NEW_HOURS_FROM = '2026-12-24';
+const PERIODS = [
+  {
+    from: NEW_HOURS_FROM,
+    days: {
+      0: ['11:30', '16:00', '20:00'], // Sun
+      1: ['10:30', '16:00', '21:00'], // Mon (closed; kept so old records still resolve)
+      2: ['10:30', '16:00', '21:00'], // Tue
+      3: ['10:30', '16:00', '21:00'], // Wed
+      4: ['10:30', '16:00', '21:00'], // Thu
+      5: ['10:30', '16:00', '22:00'], // Fri
+      6: ['11:30', '16:00', '22:00'], // Sat
+    },
+  },
+  {
+    from: '0000-00-00',
+    days: {
+      0: ['10:00', '15:00', '20:00'],
+      1: ['10:00', '15:00', '21:00'],
+      2: ['10:00', '15:00', '21:00'],
+      3: ['10:00', '15:00', '21:00'],
+      4: ['10:00', '15:00', '21:00'],
+      5: ['10:00', '15:00', '22:00'],
+      6: ['10:00', '15:00', '22:00'],
+    },
+  },
+];
+
+function hoursFor(iso) {
+  return PERIODS.find((p) => iso >= p.from).days[new Date(iso + 'T00:00:00Z').getUTCDay()];
 }
 
-export function shiftTimeLabel(shiftType, weekdayAbbr) {
-  if (shiftType === 'lunch') return '10:00a – 3:00p';
-  if (shiftType === 'dinner') return dinnerWindowLabel(weekdayAbbr);
-  if (shiftType === 'both') return `10:00a – ${dinnerWindowLabel(weekdayAbbr).split('–')[1].trim()}`;
+// When lunch ends and dinner begins on a given date, as 'HH:MM'.
+export function lunchEndFor(iso) {
+  return hoursFor(iso)[1];
+}
+
+export function timeRange(start, end) {
+  return `${fmtTime(start)} – ${fmtTime(end)}`;
+}
+
+export function shiftTimeLabel(shiftType, iso) {
+  if (!iso) return '';
+  const [lunchStart, change, dinnerEnd] = hoursFor(iso);
+  if (shiftType === 'lunch') return timeRange(lunchStart, change);
+  if (shiftType === 'dinner') return timeRange(change, dinnerEnd);
+  if (shiftType === 'both') return timeRange(lunchStart, dinnerEnd);
   return '';
 }
 
