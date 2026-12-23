@@ -1,34 +1,27 @@
 /** @type {import('tailwindcss').Config} */
+// Palette taken from dosmezclas.com: near black, white and burnt orange.
 export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
       colors: {
         charcoal: {
-          DEFAULT: '#1a1614',
-          800: '#231e1b',
-          700: '#2b2522',
-          600: '#3a322d',
+          DEFAULT: '#0d0d0d',
+          700: '#1a1a1a', // cards
+          600: '#2a2a2a', // rows and controls inside cards
         },
-        cream: {
-          DEFAULT: '#f5ead8',
-          200: '#fbf4e4',
-          300: '#f0e1c8',
-        },
-        clay: '#3a2a1f',
+        cream: '#ffffff',
         accent: {
           red:    '#c0392b',
-          orange: '#e67e22',
+          orange: '#be5a0f', // brand color, for fills with white text
+          light:  '#f0a05c', // brand color for text on dark
           yellow: '#f1c40f',
-          green:  '#27ae60',
+          green:  '#3ecf7e', // text on dark
         },
       },
       fontFamily: {
-        display: ['"Playfair Display"', 'Georgia', 'serif'],
+        display: ['"Source Serif 4"', 'Georgia', 'serif'],
         sans: ['"Inter"', 'system-ui', 'sans-serif'],
-      },
-      borderRadius: {
-        xl2: '1.25rem',
       },
       boxShadow: {
         warm: '0 10px 30px -10px rgba(0,0,0,0.45)',

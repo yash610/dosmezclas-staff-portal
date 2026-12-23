@@ -2,31 +2,23 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotifications } from '../context/NotificationContext.jsx';
 import Brand from './Brand.jsx';
-
-function UnreadCount({ count, className = '' }) {
-  if (!count) return null;
-  return (
-    <span className={`min-w-[20px] h-5 px-1.5 rounded-full bg-accent-orange text-white text-[11px] font-bold inline-flex items-center justify-center ${className}`}>
-      {count > 99 ? '99+' : count}
-    </span>
-  );
-}
+import Icon from './Icon.jsx';
 
 const adminLinks = [
-  { to: '/admin',        label: 'Dashboard',    icon: '🏠' },
-  { to: '/schedule',     label: 'Schedule',     icon: '🗓️' },
-  { to: '/availability', label: 'Availability', icon: '✅' },
-  { to: '/employees',    label: 'Employees',    icon: '👥' },
-  { to: '/requests',     label: 'Requests',     icon: '🔁' },
-  { to: '/reports',      label: 'Reports',      icon: '📊' },
+  { to: '/admin',        label: 'Dashboard',    icon: 'home' },
+  { to: '/schedule',     label: 'Schedule',     icon: 'calendar' },
+  { to: '/availability', label: 'Availability', icon: 'check' },
+  { to: '/requests',     label: 'Requests',     icon: 'swap' },
+  { to: '/employees',    label: 'Employees',    icon: 'people' },
+  { to: '/reports',      label: 'Reports',      icon: 'chart' },
 ];
 
 const employeeLinks = [
-  { to: '/me',           label: 'Today',         icon: '🌶️' },
-  { to: '/schedule',     label: 'My Week',       icon: '🗓️' },
-  { to: '/availability', label: 'Availability',  icon: '✅' },
-  { to: '/requests',     label: 'Requests',      icon: '🔁' },
-  { to: '/reports',      label: 'My Hours',      icon: '📊' },
+  { to: '/me',           label: 'Today',         icon: 'home' },
+  { to: '/schedule',     label: 'My Week',       icon: 'calendar' },
+  { to: '/availability', label: 'Availability',  icon: 'check' },
+  { to: '/requests',     label: 'Requests',      icon: 'swap' },
+  { to: '/reports',      label: 'My Hours',      icon: 'chart' },
 ];
 
 export default function Layout() {
@@ -36,73 +28,59 @@ export default function Layout() {
   const links = user?.role === 'admin' ? adminLinks : employeeLinks;
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row">
-      {/* Sidebar — desktop */}
-      <aside className="hidden md:flex md:flex-col w-72 bg-charcoal-800 border-r border-white/5 p-6 gap-2 sticky top-0 h-screen">
-        <Brand />
-        <div className="mt-6 text-xs uppercase tracking-widest text-cream/40 px-2">
-          {user?.role === 'admin' ? 'Manager' : 'Staff'}
-        </div>
-        <nav className="flex flex-col gap-1 mt-2">
-          {links.map((l) => (
-            <NavLink key={l.to} to={l.to} className={({isActive}) => `nav-link ${isActive ? 'active' : ''}`}>
-              <span className="text-lg">{l.icon}</span>
-              <span>{l.label}</span>
-            </NavLink>
-          ))}
-          <NavLink to="/notifications" className={({isActive}) => `nav-link ${isActive ? 'active' : ''}`}>
-            <span className="text-lg">🔔</span>
-            <span>Notifications</span>
-            <UnreadCount count={unread} className="ml-auto" />
-          </NavLink>
-        </nav>
-        <div className="mt-auto pt-6 border-t border-white/10">
-          <div className="text-sm text-cream/80 px-2">
-            <div className="font-semibold">{user?.fullName || user?.email}</div>
-            <div className="text-cream/50 text-xs">{user?.email}</div>
-          </div>
-          <button
-            onClick={() => { logout(); navigate('/login'); }}
-            className="mt-4 btn-ghost w-full"
-          >
-            Sign out
-          </button>
-        </div>
-      </aside>
-
-      {/* Top bar — mobile */}
-      <header className="md:hidden flex items-center justify-between p-4 bg-charcoal-800 border-b border-white/5">
+    <div className="min-h-screen flex flex-col">
+      <header className="sticky top-0 z-30 bg-charcoal flex items-center justify-between gap-4 px-4 lg:px-10 py-3">
         <Brand compact />
-        <div className="flex items-center gap-3">
-          <NavLink to="/notifications" aria-label={`Notifications, ${unread} unread`} className="relative text-xl leading-none p-1">
-            🔔
-            <UnreadCount count={unread} className="absolute -top-2 -right-2" />
-          </NavLink>
-          <button
-            onClick={() => { logout(); navigate('/login'); }}
-            className="text-cream/70 text-sm px-3 py-1 rounded-full border border-cream/20 whitespace-nowrap"
-          >Sign out</button>
-        </div>
-      </header>
-
-      {/* Main */}
-      <main className="flex-1 px-5 md:px-10 py-6 md:py-10 pb-28 md:pb-10">
-        <Outlet />
-      </main>
-
-      {/* Bottom nav — mobile */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-charcoal-800 border-t border-white/10 px-2 py-2 z-30">
-        <div className="grid grid-cols-5 gap-1">
-          {links.slice(0, 5).map((l) => (
+        <nav aria-label="Main" className="hidden lg:flex items-center gap-1 ml-auto">
+          {links.map((l) => (
             <NavLink
               key={l.to}
               to={l.to}
               className={({isActive}) =>
-                `flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] gap-0.5
-                 ${isActive ? 'bg-accent-red text-cream' : 'text-cream/70'}`
+                `rounded-[10px] px-3 xl:px-4 py-2.5 font-medium transition ${isActive ? 'bg-charcoal-600 text-white' : 'text-[#d6d6d6] hover:text-white'}`
+              }
+            >{l.label}</NavLink>
+          ))}
+        </nav>
+        <div className="flex items-center gap-3">
+          <NavLink
+            to="/notifications"
+            aria-label={`Notifications, ${unread} unread`}
+            className={({isActive}) => `relative w-11 h-11 rounded-[10px] border border-white/30 inline-flex items-center justify-center hover:bg-charcoal-600 ${isActive ? 'bg-charcoal-600' : ''}`}
+          >
+            <Icon name="bell" />
+            {unread > 0 && (
+              <span className="absolute -top-2 -right-2 min-w-[20px] h-5 px-1.5 rounded-full bg-accent-orange text-white text-[11px] font-bold inline-flex items-center justify-center">
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
+          </NavLink>
+          <button
+            onClick={() => { logout(); navigate('/login'); }}
+            title={`Signed in as ${user?.fullName || ''} (${user?.email || ''})`}
+            className="h-11 px-4 rounded-[10px] border border-white/30 text-sm font-semibold whitespace-nowrap hover:bg-charcoal-600"
+          >Sign out</button>
+        </div>
+      </header>
+
+      {/* Padding here must match .page-hero in styles.css */}
+      <main className="flex-1 min-w-0 px-5 lg:px-10 py-6 lg:py-10 pb-28 lg:pb-12">
+        <Outlet />
+      </main>
+
+      {/* Bottom menu on phones and tablets */}
+      <nav aria-label="Main" className="lg:hidden fixed bottom-0 inset-x-0 bg-charcoal-700 border-t border-white/10 px-1.5 py-2 z-30">
+        <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${links.length}, minmax(0, 1fr))` }}>
+          {links.map((l) => (
+            <NavLink
+              key={l.to}
+              to={l.to}
+              className={({isActive}) =>
+                `flex flex-col items-center justify-center py-2 rounded-[10px] text-[11px] gap-1 min-w-0
+                 ${isActive ? 'bg-accent-orange text-white' : 'text-[#d6d6d6]'}`
               }
             >
-              <span className="text-lg leading-none">{l.icon}</span>
+              <Icon name={l.icon} />
               <span className="leading-tight">{l.label}</span>
             </NavLink>
           ))}

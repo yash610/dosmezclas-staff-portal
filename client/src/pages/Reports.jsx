@@ -44,14 +44,14 @@ export default function Reports() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="page-hero">
         <h1 className="section-title">{isAdmin ? 'Hours & reports' : 'My hours'}</h1>
         <p className="section-sub">Summary and drill-down across any date range.</p>
       </div>
 
       <div className="card grid grid-cols-1 md:grid-cols-5 gap-3">
         <div>
-          <label className="text-clay/70 text-sm font-medium block mb-1">Group by</label>
+          <label className="text-cream/70 text-sm font-medium block mb-1">Group by</label>
           <select className="input" value={group} onChange={(e) => setGroup(e.target.value)}>
             <option value="employee">Employee</option>
             <option value="day">Day</option>
@@ -60,16 +60,16 @@ export default function Reports() {
           </select>
         </div>
         <div>
-          <label className="text-clay/70 text-sm font-medium block mb-1">From</label>
+          <label className="text-cream/70 text-sm font-medium block mb-1">From</label>
           <input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
         </div>
         <div>
-          <label className="text-clay/70 text-sm font-medium block mb-1">To</label>
+          <label className="text-cream/70 text-sm font-medium block mb-1">To</label>
           <input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
         {isAdmin && (
           <div>
-            <label className="text-clay/70 text-sm font-medium block mb-1">Employee</label>
+            <label className="text-cream/70 text-sm font-medium block mb-1">Employee</label>
             <select className="input" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
               <option value="">All</option>
               {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
@@ -81,7 +81,7 @@ export default function Reports() {
             <button
               key={p.key}
               onClick={() => applyPreset(p)}
-              className="text-xs px-3 py-2 rounded-full border border-clay/20 text-clay/70 font-semibold hover:border-clay/50 hover:text-clay transition"
+              className="text-xs px-3 py-2 rounded-full border border-white/30 text-cream/70 font-semibold hover:border-white/60 hover:text-cream transition"
             >
               {p.label}
             </button>
@@ -97,11 +97,11 @@ export default function Reports() {
       </div>
 
       <div className="card">
-        <h2 className="font-display text-2xl text-clay mb-3">Summary by {group}</h2>
+        <h2 className="font-display text-2xl text-cream mb-3">Summary by {group}</h2>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="text-left text-clay/60 border-b border-clay/10">
+              <tr className="text-left text-cream/60 border-b border-white/10">
                 <th className="py-3 px-2">{group === 'employee' ? 'Employee' : 'Period'}</th>
                 <th className="py-3 px-2">Shifts</th>
                 <th className="py-3 px-2 text-right">Hours</th>
@@ -109,14 +109,14 @@ export default function Reports() {
             </thead>
             <tbody>
               {summary.rows.map((r) => (
-                <tr key={r.key} className="border-b border-clay/5 last:border-0">
-                  <td className="py-2 px-2 font-semibold text-clay">{r.label}</td>
-                  <td className="py-2 px-2 text-clay/80">{r.shifts}</td>
-                  <td className="py-2 px-2 text-right font-semibold text-clay">{r.hours.toFixed(2)}</td>
+                <tr key={r.key} className="border-b border-white/10 last:border-0">
+                  <td className="py-2 px-2 font-semibold text-cream">{r.label}</td>
+                  <td className="py-2 px-2 text-cream/80">{r.shifts}</td>
+                  <td className="py-2 px-2 text-right font-semibold text-cream">{r.hours.toFixed(2)}</td>
                 </tr>
               ))}
               {summary.rows.length === 0 && (
-                <tr><td colSpan="3" className="py-10 text-center text-clay/60">No data in this range.</td></tr>
+                <tr><td colSpan="3" className="py-10 text-center text-cream/60">No data in this range.</td></tr>
               )}
             </tbody>
           </table>
@@ -124,11 +124,11 @@ export default function Reports() {
       </div>
 
       <div className="card">
-        <h2 className="font-display text-2xl text-clay mb-3">Drill-down</h2>
+        <h2 className="font-display text-2xl text-cream mb-3">Drill-down</h2>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="text-left text-clay/60 border-b border-clay/10">
+              <tr className="text-left text-cream/60 border-b border-white/10">
                 <th className="py-3 px-2">Date</th>
                 {isAdmin && <th className="py-3 px-2">Employee</th>}
                 <th className="py-3 px-2">Start</th>
@@ -140,18 +140,18 @@ export default function Reports() {
             </thead>
             <tbody>
               {drill.rows.map((r) => (
-                <tr key={r.id} className="border-b border-clay/5 last:border-0">
-                  <td className="py-2 px-2 font-semibold text-clay">{r.shift_date}</td>
-                  {isAdmin && <td className="py-2 px-2 text-clay/80">{r.full_name}</td>}
-                  <td className="py-2 px-2 text-clay/80">{fmtTime(r.start_time)}</td>
-                  <td className="py-2 px-2 text-clay/80">{fmtTime(r.end_time)}</td>
-                  <td className="py-2 px-2 text-clay/80">{r.break_minutes}m</td>
-                  <td className="py-2 px-2 font-semibold text-clay">{r.total_hours.toFixed(2)}</td>
+                <tr key={r.id} className="border-b border-white/10 last:border-0">
+                  <td className="py-2 px-2 font-semibold text-cream">{r.shift_date}</td>
+                  {isAdmin && <td className="py-2 px-2 text-cream/80">{r.full_name}</td>}
+                  <td className="py-2 px-2 text-cream/80">{fmtTime(r.start_time)}</td>
+                  <td className="py-2 px-2 text-cream/80">{fmtTime(r.end_time)}</td>
+                  <td className="py-2 px-2 text-cream/80">{r.break_minutes}m</td>
+                  <td className="py-2 px-2 font-semibold text-cream">{r.total_hours.toFixed(2)}</td>
                   <td className="py-2 px-2"><Badge status={r.status} /></td>
                 </tr>
               ))}
               {drill.rows.length === 0 && (
-                <tr><td colSpan={isAdmin ? 7 : 6} className="py-10 text-center text-clay/60">No shifts in this range.</td></tr>
+                <tr><td colSpan={isAdmin ? 7 : 6} className="py-10 text-center text-cream/60">No shifts in this range.</td></tr>
               )}
             </tbody>
           </table>

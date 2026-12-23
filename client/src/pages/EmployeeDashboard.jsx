@@ -26,39 +26,39 @@ export default function EmployeeDashboard() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="page-hero page-hero-plate">
         <h1 className="section-title">Hola, {(user?.fullName || 'team').split(' ')[0]} 👋</h1>
         <p className="section-sub">Welcome back to the Dos Mezclas staff portal.</p>
       </div>
 
       {pendingCount > 0 && (
-        <Link to="/schedule" className="block rounded-2xl border-2 border-dashed border-accent-orange/60 bg-accent-orange/10 px-4 py-3 text-sm text-clay font-semibold hover:bg-accent-orange/15">
+        <Link to="/schedule" className="block rounded-2xl border-2 border-dashed border-accent-orange/60 bg-accent-orange/10 px-4 py-3 text-sm text-cream font-semibold hover:bg-accent-orange/15">
           You have {pendingCount} shift{pendingCount > 1 ? 's' : ''} awaiting your approval — tap to review →
         </Link>
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        <StatCard label="Today" value={today?.shifts?.length ? today.shifts.length : 'Off'} hint={today?.shifts?.length ? 'shift(s)' : 'enjoy the day'} icon="🌶️" accent="orange" />
-        <StatCard label="This week" value={weekHours.toFixed(1)} hint="hours scheduled" icon="⏱️" accent="yellow" />
+        <StatCard label="Today" value={today?.shifts?.length ? today.shifts.length : 'Off'} hint={today?.shifts?.length ? 'shift(s)' : 'enjoy the day'} />
+        <StatCard label="This week" value={weekHours.toFixed(1)} hint="hours scheduled" />
       </div>
 
       <div className="card">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-display text-2xl text-clay">Today's shift</h2>
-          <Link to="/schedule" className="text-accent-red font-semibold text-sm hover:underline">See week →</Link>
+          <h2 className="font-display text-2xl text-cream">Today's shift</h2>
+          <Link to="/schedule" className="text-accent-light font-semibold text-sm hover:underline">See week →</Link>
         </div>
         {!today?.shifts?.length ? (
-          <div className="text-clay/60 py-8 text-center">
+          <div className="text-cream/60 py-8 text-center">
             <div className="text-4xl mb-2">🌴</div>
             You're off today. Enjoy!
           </div>
         ) : (
           <div className="space-y-3">
             {today.shifts.map((s) => (
-              <div key={s.id} className={`rounded-2xl p-4 flex items-center justify-between ${s.employee_approval === 'pending' ? 'border-2 border-dashed border-accent-orange/60 bg-cream-200/60' : 'bg-cream-200'}`}>
+              <div key={s.id} className={`rounded-2xl p-4 flex items-center justify-between ${s.employee_approval === 'pending' ? 'border-2 border-dashed border-accent-orange/60 bg-charcoal-600' : 'bg-charcoal-600'}`}>
                 <div>
-                  <div className="font-display text-2xl text-clay">{fmtTime(s.start_time)} – {fmtTime(s.end_time)}</div>
-                  <div className="text-clay/60 text-sm mt-1">{s.position || 'Floor'} · {s.break_minutes}m break</div>
+                  <div className="font-display text-2xl text-cream">{fmtTime(s.start_time)} – {fmtTime(s.end_time)}</div>
+                  <div className="text-cream/60 text-sm mt-1">{s.position || 'Floor'} · {s.break_minutes}m break</div>
                 </div>
                 {s.employee_approval === 'pending' ? (
                   <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-accent-orange text-white whitespace-nowrap">Needs your OK</span>
@@ -72,21 +72,21 @@ export default function EmployeeDashboard() {
       </div>
 
       <div className="card">
-        <h2 className="font-display text-2xl text-clay mb-4">Upcoming this week</h2>
+        <h2 className="font-display text-2xl text-cream mb-4">Upcoming this week</h2>
         {upcoming.length === 0 ? (
-          <div className="text-clay/60 py-6 text-center">Nothing else scheduled this week.</div>
+          <div className="text-cream/60 py-6 text-center">Nothing else scheduled this week.</div>
         ) : (
-          <ul className="divide-y divide-clay/10">
+          <ul className="divide-y divide-white/10">
             {upcoming.map((s) => (
               <li key={s.id} className="py-3 flex items-center justify-between">
                 <div>
-                  <div className="font-semibold text-clay">
+                  <div className="font-semibold text-cream">
                     {new Date(s.shift_date + 'T00:00:00').toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' })}
                   </div>
-                  <div className="text-clay/60 text-sm">{s.position || '—'}</div>
+                  <div className="text-cream/60 text-sm">{s.position || '—'}</div>
                 </div>
                 <div className="text-right">
-                  <div className="font-semibold text-clay">{fmtTime(s.start_time)} – {fmtTime(s.end_time)}</div>
+                  <div className="font-semibold text-cream">{fmtTime(s.start_time)} – {fmtTime(s.end_time)}</div>
                   {s.employee_approval === 'pending' && (
                     <span className="inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent-orange text-white uppercase tracking-wide">
                       Needs your OK

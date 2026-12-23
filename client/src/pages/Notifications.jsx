@@ -18,8 +18,8 @@ export default function Notifications() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div className="flex items-end justify-between flex-wrap gap-3">
+    <div className="space-y-6 [&>*:not(.page-hero)]:max-w-3xl">
+      <div className="page-hero flex items-end justify-between flex-wrap gap-4">
         <div>
           <h1 className="section-title">Notifications</h1>
           <p className="section-sub">{unread ? `${unread} unread` : "You're all caught up."}</p>
@@ -34,9 +34,9 @@ export default function Notifications() {
             key={n.id}
             onClick={() => open(n)}
             className={`w-full text-left rounded-2xl px-4 py-3 flex items-start gap-3 transition
-              ${n.read_at ? 'bg-charcoal-700 text-cream/60 hover:text-cream' : 'bg-cream text-clay shadow-warm'}`}
+              ${n.read_at ? 'bg-charcoal-700 text-cream/60 hover:text-cream' : 'bg-charcoal-600 text-cream'}`}
           >
-            <span className={`mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${n.read_at ? 'bg-transparent' : 'bg-accent-red'}`}></span>
+            <span className={`mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${n.read_at ? 'bg-transparent' : 'bg-accent-light'}`}></span>
             <span className="flex-1 min-w-0">
               <span className={`block text-sm break-words ${n.read_at ? '' : 'font-semibold'}`}>{n.message}</span>
               <span className="block text-xs opacity-60 mt-0.5">{whenLabel(n.created_at)}</span>

@@ -51,7 +51,7 @@ export default function Requests() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between flex-wrap gap-3">
+      <div className="page-hero flex items-end justify-between flex-wrap gap-4">
         <div>
           <h1 className="section-title">{isAdmin ? 'Shift requests' : 'My requests'}</h1>
           <p className="section-sub">{isAdmin ? 'Approve or reject staff requests.' : 'Ask for a transfer or pick up an extra shift.'}</p>
@@ -73,7 +73,7 @@ export default function Requests() {
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`btn ${filter === s ? 'bg-accent-orange text-cream' : 'bg-cream/10 text-cream/70 hover:bg-cream/20'}`}
+            className={`btn ${filter === s ? 'bg-accent-orange text-white' : 'bg-charcoal-700 text-cream/80 hover:bg-charcoal-600'}`}
           >{s[0].toUpperCase() + s.slice(1)}</button>
         ))}
       </div>
@@ -84,18 +84,18 @@ export default function Requests() {
           <div key={r.id} className="card">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="font-display text-xl text-clay">{r.requester_name}</div>
-                <div className="text-clay/60 text-sm">{r.shift_date} · {fmtTime(r.start_time)} – {fmtTime(r.end_time)} · {r.position || '—'}</div>
+                <div className="font-display text-xl text-cream">{r.requester_name}</div>
+                <div className="text-cream/60 text-sm">{r.shift_date} · {fmtTime(r.start_time)} – {fmtTime(r.end_time)} · {r.position || '—'}</div>
               </div>
               <div className="flex flex-col items-end gap-1">
                 <Badge status={r.type} />
                 <Badge status={r.status} />
               </div>
             </div>
-            {r.reason && <p className="mt-3 text-clay/80 italic">"{r.reason}"</p>}
+            {r.reason && <p className="mt-3 text-cream/80 italic">"{r.reason}"</p>}
             {isAdmin && r.status === 'pending' && (
               <div className="mt-4 flex gap-2 justify-end">
-                <button className="btn-ghost text-accent-red border-accent-red/40" onClick={() => decide(r.id, 'rejected')}>Reject</button>
+                <button className="btn-ghost text-red-300 border-accent-red/40" onClick={() => decide(r.id, 'rejected')}>Reject</button>
                 <button className="btn-success" onClick={() => decide(r.id, 'approved')}>Approve</button>
               </div>
             )}
@@ -112,10 +112,10 @@ export default function Requests() {
           <button className="btn-primary" onClick={submit}>Submit</button>
         </>}
       >
-        {err && <div className="text-accent-red text-sm">{err}</div>}
+        {err && <div className="text-red-300 text-sm">{err}</div>}
         {creating === 'transfer' ? (
           <div>
-            <label className="text-clay/70 text-sm font-medium block mb-1">Which shift?</label>
+            <label className="text-cream/70 text-sm font-medium block mb-1">Which shift?</label>
             <select className="input" value={form.schedule_id || ''} onChange={(e) => setForm({...form, schedule_id: Number(e.target.value)})}>
               <option value="">— Select an upcoming shift —</option>
               {myShifts.map((s) => (
@@ -124,32 +124,32 @@ export default function Requests() {
                 </option>
               ))}
             </select>
-            <label className="text-clay/70 text-sm font-medium block mt-3 mb-1">Reason</label>
+            <label className="text-cream/70 text-sm font-medium block mt-3 mb-1">Reason</label>
             <textarea className="input" rows="3" value={form.reason || ''} onChange={(e) => setForm({...form, reason: e.target.value})} />
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="text-clay/70 text-sm font-medium block mb-1">Date</label>
+              <label className="text-cream/70 text-sm font-medium block mb-1">Date</label>
               <input type="date" className="input" value={form.shift_date} onChange={(e) => setForm({...form, shift_date: e.target.value})} />
             </div>
             <div>
-              <label className="text-clay/70 text-sm font-medium block mb-1">Start</label>
+              <label className="text-cream/70 text-sm font-medium block mb-1">Start</label>
               <input type="time" className="input" value={form.start_time} onChange={(e) => setForm({...form, start_time: e.target.value})} />
             </div>
             <div>
-              <label className="text-clay/70 text-sm font-medium block mb-1">End</label>
+              <label className="text-cream/70 text-sm font-medium block mb-1">End</label>
               <input type="time" className="input" value={form.end_time} onChange={(e) => setForm({...form, end_time: e.target.value})} />
             </div>
             <div className="col-span-2">
-              <label className="text-clay/70 text-sm font-medium block mb-1">Position</label>
+              <label className="text-cream/70 text-sm font-medium block mb-1">Position</label>
               <select className="input" value={form.position} onChange={(e) => setForm({...form, position: e.target.value})}>
                 <option value="">— Select position —</option>
                 {POSITIONS.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
             <div className="col-span-2">
-              <label className="text-clay/70 text-sm font-medium block mb-1">Reason</label>
+              <label className="text-cream/70 text-sm font-medium block mb-1">Reason</label>
               <textarea className="input" rows="3" value={form.reason} onChange={(e) => setForm({...form, reason: e.target.value})} />
             </div>
           </div>

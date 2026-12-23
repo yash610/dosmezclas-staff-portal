@@ -49,9 +49,53 @@ const blankShift = {
 
 function ClosedNotice({ label, className }) {
   return (
-    <div className={`rounded-2xl border border-white/10 bg-black/20 px-2 py-4 flex flex-col items-center justify-center text-center ${className}`}>
-      <div className="text-cream/70 text-sm font-bold uppercase tracking-wider">Closed</div>
-      {label && <div className="text-cream/50 text-xs mt-1 break-words max-w-full">{label}</div>}
+    <div className={`rounded-[20px] bg-charcoal-700 px-3 py-5 flex flex-col items-center justify-center text-center ${className}`}>
+      <div className="text-cream/70 text-[15px] font-semibold">Closed</div>
+      {label && <div className="text-cream/60 text-[13px] mt-1 break-words max-w-full">{label}</div>}
+    </div>
+  );
+}
+
+function initials(name) {
+  const parts = (name || '').trim().split(/\s+/);
+  return ((parts[0]?.[0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+// One person in a lunch or dinner block. Managers can tap it to edit.
+function ShiftRow({ shift: s, section, usual, dinner, isAdmin, busy, onEdit, onRespond }) {
+  const pending = s.employee_approval === 'pending';
+  const times = sectionTimes(s, section);
+  const soft = dinner ? 'text-white' : 'text-cream/70';
+  const Row = isAdmin ? 'button' : 'div';
+  return (
+    <div>
+      <Row
+        {...(isAdmin ? { onClick: onEdit } : {})}
+        className={`w-full text-left flex items-start gap-2.5 rounded-[10px] py-1.5 ${isAdmin ? (dinner ? 'hover:bg-black/20' : 'hover:bg-white/5') : ''}`}
+      >
+        <span aria-hidden="true" className={`shrink-0 w-9 h-9 rounded-full text-[13px] font-bold inline-flex lg:hidden 2xl:inline-flex items-center justify-center ${dinner ? 'bg-charcoal text-white' : 'bg-accent-light text-charcoal'}`}>
+          {initials(s.full_name)}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[15px] leading-snug font-semibold break-words">{s.full_name}</span>
+          <span className={`block text-[13px] ${soft}`}>{s.position || s.role_name || 'No position'} · {sectionHours(s, section).toFixed(1)}h</span>
+          {times !== usual && <span className={`block text-[13px] font-semibold ${soft}`}>{times}</span>}
+          {pending && (
+            <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-white text-charcoal text-xs font-semibold">
+              {isAdmin ? 'Waiting for OK' : 'Needs your OK'}
+            </span>
+          )}
+        </span>
+      </Row>
+      {pending && !isAdmin && (
+        <div className="pb-2 space-y-2">
+          <p className="text-[13px]">Manager assigned you this shift on a day you're off.{s.shift_type === 'both' && ' Your answer covers both lunch and dinner.'}</p>
+          <div className="flex flex-wrap gap-2">
+            <button disabled={busy} onClick={() => onRespond('approved')} className="px-4 py-2 rounded-[10px] bg-white text-charcoal text-sm font-semibold disabled:opacity-50">Approve</button>
+            <button disabled={busy} onClick={() => onRespond('rejected')} className="px-4 py-2 rounded-[10px] border border-white text-white text-sm font-semibold disabled:opacity-50">Reject</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -160,7 +204,7 @@ export default function Schedule() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between flex-wrap gap-3">
+      <div className="page-hero flex items-end justify-between flex-wrap gap-4">
         <div>
           <h1 className="section-title">{isAdmin ? 'Weekly schedule' : 'My week'}</h1>
           <p className="section-sub">Week of {new Date(weekStart + 'T00:00:00').toLocaleDateString(undefined, { month:'long', day:'numeric', year:'numeric' })}</p>
@@ -173,109 +217,59 @@ export default function Schedule() {
         </div>
       </div>
 
-      {/* Subgrid keeps the lunch/dinner divider at the same height across all days */}
-      <div className="grid grid-cols-1 md:grid-cols-7 md:grid-rows-[auto_auto_1fr] gap-3 md:gap-y-0">
+      {/* Subgrid keeps lunch and dinner lined up across all days */}
+      <div className="grid grid-cols-1 lg:grid-cols-7 lg:grid-rows-[auto_auto_1fr] gap-x-3 gap-y-8 lg:gap-y-0">
         {days.map((d) => {
           const closed = closures[d.iso];
           const dayShifts = grouped[d.iso] || [];
           return (
-          <div key={d.iso} className="card-dark md:p-3 md:row-span-3 md:grid md:grid-cols-[minmax(0,1fr)] md:grid-rows-subgrid">
-            <div>
-            <div className="flex items-baseline justify-between mb-2">
-              <div>
-                <div className="text-cream/60 text-xs uppercase tracking-wider">{d.label}</div>
-                <div className="font-display text-2xl text-cream">{d.day}</div>
-              </div>
-              <div className="text-right">
-                <div className="text-cream/40 text-xs">{d.month}</div>
+          <div key={d.iso} className="min-w-0 lg:row-span-3 lg:grid lg:grid-cols-[minmax(0,1fr)] lg:grid-rows-subgrid">
+            <div className="mb-3">
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <div className="text-cream/80 text-sm">{d.label}</div>
+                  <div className="font-display font-semibold text-3xl leading-tight">{d.day} <span className="text-base text-cream/70 lg:hidden xl:inline">{d.month}</span></div>
+                </div>
                 {isAdmin && !closed && (
-                  <button onClick={() => startClose(d.iso)} className="mt-1 text-[11px] text-cream/50 underline underline-offset-2 hover:text-cream">Close day</button>
+                  <button onClick={() => startClose(d.iso)} className="pb-1 text-xs whitespace-nowrap text-cream/70 underline underline-offset-2 hover:text-cream">Close day</button>
                 )}
                 {isAdmin && closed && !closed.permanent && (
-                  <button onClick={() => reopen(d.iso)} className="mt-1 text-[11px] text-cream/50 underline underline-offset-2 hover:text-cream">Reopen</button>
+                  <button onClick={() => reopen(d.iso)} className="pb-1 text-xs text-cream/70 underline underline-offset-2 hover:text-cream">Reopen</button>
                 )}
               </div>
+              {/* Shifts saved before the day was closed stay visible below this */}
+              {closed && dayShifts.length > 0 && <ClosedNotice label={closed.label} className="mt-3" />}
             </div>
-            {/* Shifts saved before the day was closed stay visible below this */}
-            {closed && dayShifts.length > 0 && <ClosedNotice label={closed.label} className="mb-3" />}
-            </div>
-            {closed && !dayShifts.length && <ClosedNotice label={closed.label} className="md:row-span-2" />}
+            {closed && !dayShifts.length && <ClosedNotice label={closed.label} className="lg:row-span-2" />}
             {(!closed || dayShifts.length > 0) && SECTIONS.map((section) => {
               const shifts = dayShifts.filter((s) => inSection(s, section.value));
+              // Staff only see their own shifts, so a dinner they don't work stays plain.
+              const dinner = section.value === 'dinner' && (isAdmin || shifts.length > 0);
+              const usual = shiftTimeLabel(section.value, d.iso);
               return (
-                <div
-                  key={section.value}
-                  className={section.value === 'dinner' ? 'mt-3 pt-3 border-t-2 border-accent-orange/50' : ''}
-                >
-                  <div className="text-accent-orange text-[11px] font-bold uppercase tracking-wider mb-2">{section.label}</div>
-                  <div className="space-y-2">
-                  {shifts.map((s) => {
-                    const isBoth = s.shift_type === 'both';
-                    const pending = s.employee_approval === 'pending';
-                    return (
-                      <div
-                        key={s.id}
-                        className={`rounded-2xl transition ${pending ? 'border-2 border-dashed border-accent-orange/60 bg-cream/60' : 'bg-cream shadow-warm'}`}
-                      >
-                        <button
-                          onClick={() => isAdmin && startEdit(s)}
-                          className={`block w-full text-left p-3 ${isAdmin ? 'hover:scale-[1.01]' : 'cursor-default'} ${pending ? 'text-clay/60' : 'text-clay'}`}
-                        >
-                          <div className="font-semibold text-sm break-words">{s.full_name}</div>
-                          <div className="text-clay/60 text-xs">{s.position || s.role_name || '—'}</div>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-semibold whitespace-nowrap">
-                              {sectionTimes(s, section.value)}
-                            </span>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-accent-orange/20 text-accent-orange font-semibold whitespace-nowrap">
-                              {sectionHours(s, section.value).toFixed(1)}h
-                            </span>
-                          </div>
-                        </button>
-                        {pending && (
-                          <div className="px-3 pb-3">
-                            {isAdmin ? (
-                              <div className="border-t border-clay/10 pt-2">
-                                <span className="inline-block px-2 py-0.5 rounded-full bg-accent-orange text-white text-[10px] font-bold uppercase tracking-wide">
-                                  Awaiting employee approval
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="border-t border-clay/10 pt-2 space-y-1.5">
-                                <span className="inline-block px-2 py-0.5 rounded-full bg-accent-orange text-white text-[10px] font-bold uppercase tracking-wide">
-                                  Needs your approval
-                                </span>
-                                <div className="text-xs text-clay font-medium">Manager assigned you this shift on a day you're off.{isBoth && ' Your answer covers both lunch and dinner.'}</div>
-                                <div className="flex flex-wrap gap-1.5">
-                                  <button
-                                    disabled={busyId === s.id}
-                                    onClick={() => respond(s.id, 'approved')}
-                                    className="text-xs px-3 py-1.5 rounded-full bg-accent-green text-white font-bold hover:opacity-90 disabled:opacity-50"
-                                  >Approve</button>
-                                  <button
-                                    disabled={busyId === s.id}
-                                    onClick={() => respond(s.id, 'rejected')}
-                                    className="text-xs px-3 py-1.5 rounded-full bg-accent-red text-white font-bold hover:opacity-90 disabled:opacity-50"
-                                  >Reject</button>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {isAdmin && !closed && (
-                    <button
-                      onClick={() => startNew(d.iso, section.value)}
-                      className="w-full rounded-2xl py-2 text-cream/40 hover:text-cream hover:bg-white/5 text-xs"
-                    >+ Add</button>
-                  )}
-                  {!shifts.length && !isAdmin && (
-                    <div className="text-cream/40 text-xs italic">No shift</div>
-                  )}
+                <section key={section.value} className={`rounded-[20px] p-3.5 min-w-0 ${section.value === 'dinner' ? 'mt-3' : ''} ${dinner ? 'bg-accent-orange' : 'bg-charcoal-700'}`}>
+                  <h2 className={`font-sans text-[15px] font-semibold ${dinner ? 'text-white' : 'text-accent-light'}`}>{section.label}</h2>
+                  <div className={`text-[13px] ${dinner ? 'text-white' : 'text-cream/70'}`}>{usual}</div>
+                  <div className="mt-3 space-y-1">
+                    {shifts.map((s) => (
+                      <ShiftRow
+                        key={s.id} shift={s} section={section.value} usual={usual} dinner={dinner}
+                        isAdmin={isAdmin} busy={busyId === s.id}
+                        onEdit={() => startEdit(s)} onRespond={(decision) => respond(s.id, decision)}
+                      />
+                    ))}
+                    {!shifts.length && !isAdmin && (
+                      <div className={`text-[13px] ${dinner ? 'text-white' : 'text-cream/60'}`}>No shift</div>
+                    )}
+                    {isAdmin && !closed && (
+                      <button
+                        onClick={() => startNew(d.iso, section.value)}
+                        aria-label={`Add ${section.label.toLowerCase()} shift on ${d.label} ${d.day}`}
+                        className={`w-full rounded-[10px] py-2 text-[13px] font-medium ${dinner ? 'text-white hover:bg-black/20' : 'text-cream/70 hover:text-cream hover:bg-white/5'}`}
+                      >+ Add</button>
+                    )}
                   </div>
-                </div>
+                </section>
               );
             })}
           </div>
@@ -294,13 +288,13 @@ export default function Schedule() {
           </button>
         </>}
       >
-        {closeErr && <div className="text-accent-red text-sm mb-3">{closeErr}</div>}
+        {closeErr && <div className="text-red-300 text-sm mb-3">{closeErr}</div>}
         {(grouped[closing] || []).length > 0 && (
           <div className="text-sm text-white font-semibold bg-accent-orange rounded-xl px-3 py-2 mb-3">
             Already scheduled: {[...new Set(grouped[closing].map((s) => s.full_name))].join(', ')}. Their shifts that day will be removed and they will be notified.
           </div>
         )}
-        <label className="text-clay/70 text-sm font-medium block mb-1">Reason (optional, staff will see it)</label>
+        <label className="text-cream/70 text-sm font-medium block mb-1">Reason (optional, staff will see it)</label>
         <input className="input" maxLength={60} placeholder="Christmas, Thanksgiving, July 4th" value={closeLabel} onChange={(e) => setCloseLabel(e.target.value)} />
       </Modal>
 
@@ -316,7 +310,7 @@ export default function Schedule() {
           <button className="btn-primary" onClick={save}>Save</button>
         </>}
       >
-        {shiftErr && <div className="text-accent-red text-sm mb-3">{shiftErr}</div>}
+        {shiftErr && <div className="text-red-300 text-sm mb-3">{shiftErr}</div>}
         {editing && editing !== 'new' && editing.employee_approval === 'pending' && (
           <div className="text-sm text-white font-semibold bg-accent-orange rounded-xl px-3 py-2 mb-3">
             This shift is still awaiting the employee's approval — they marked themselves off that day.
@@ -324,55 +318,55 @@ export default function Schedule() {
         )}
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
-            <label className="text-clay/70 text-sm font-medium block mb-1">Employee</label>
+            <label className="text-cream/70 text-sm font-medium block mb-1">Employee</label>
             <select className="input" value={form.employee_id || ''} onChange={(e) => setForm({...form, employee_id: Number(e.target.value)})}>
               <option value="">— Select —</option>
               {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name} ({e.role_name || 'staff'})</option>)}
             </select>
           </div>
           <div>
-            <label className="text-clay/70 text-sm font-medium block mb-1">Date</label>
+            <label className="text-cream/70 text-sm font-medium block mb-1">Date</label>
             <input type="date" className="input" value={form.shift_date} onChange={(e) => setForm({...form, shift_date: e.target.value})} />
           </div>
           <div>
-            <label className="text-clay/70 text-sm font-medium block mb-1">Position</label>
+            <label className="text-cream/70 text-sm font-medium block mb-1">Position</label>
             <select className="input" value={form.position} onChange={(e) => setForm({...form, position: e.target.value})}>
               <option value="">— Select position —</option>
               {positionOptions(form.position).map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           </div>
           <div className="col-span-2">
-            <label className="text-clay/70 text-sm font-medium block mb-1">Shift</label>
+            <label className="text-cream/70 text-sm font-medium block mb-1">Shift</label>
             <div className="flex flex-wrap gap-1.5">
               {SHIFT_TYPES.map((t) => (
                 <button
                   key={t.value} type="button"
                   onClick={() => setForm({ ...form, shift_type: t.value })}
                   className={`text-xs px-3 py-1.5 rounded-full border transition
-                    ${form.shift_type === t.value ? 'bg-clay text-cream border-clay' : 'border-clay/20 text-clay/60 hover:border-clay/50'}`}
+                    ${form.shift_type === t.value ? 'bg-accent-orange text-white border-accent-orange' : 'border-white/30 text-cream/60 hover:border-white/60'}`}
                 >
                   {t.label}
                 </button>
               ))}
             </div>
             {form.shift_date && form.shift_type && (
-              <div className="text-clay/50 text-xs mt-1.5">
+              <div className="text-cream/60 text-xs mt-1.5">
                 {shiftTimeLabel(form.shift_type, form.shift_date)}
               </div>
             )}
           </div>
           <div>
-            <label className="text-clay/70 text-sm font-medium block mb-1">Break hours (max 12)</label>
+            <label className="text-cream/70 text-sm font-medium block mb-1">Break hours (max 12)</label>
             <input type="number" min="0" max="12" className="input" value={form.break_hours}
               onChange={(e) => setForm({...form, break_hours: Math.max(0, Math.min(12, Number(e.target.value)))})} />
           </div>
           <div>
-            <label className="text-clay/70 text-sm font-medium block mb-1">Break minutes (max 59)</label>
+            <label className="text-cream/70 text-sm font-medium block mb-1">Break minutes (max 59)</label>
             <input type="number" min="0" max="59" className="input" value={form.break_mins}
               onChange={(e) => setForm({...form, break_mins: Math.max(0, Math.min(59, Number(e.target.value)))})} />
           </div>
           <div className="col-span-2">
-            <label className="text-clay/70 text-sm font-medium block mb-1">Notes</label>
+            <label className="text-cream/70 text-sm font-medium block mb-1">Notes</label>
             <input className="input" value={form.notes} onChange={(e) => setForm({...form, notes: e.target.value})} />
           </div>
         </div>

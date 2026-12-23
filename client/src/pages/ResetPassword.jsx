@@ -54,24 +54,24 @@ export default function ResetPassword() {
     <AuthPage title="Choose a new password">
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <label htmlFor="password" className="text-clay/70 text-sm font-medium block mb-1">New password</label>
+          <label htmlFor="password" className="text-cream/70 text-sm font-medium block mb-1">New password</label>
           <input
             id="password" className="input" type="password" autoComplete="new-password" placeholder="Min 8 characters"
             value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}
           />
         </div>
         <div>
-          <label htmlFor="confirm" className="text-clay/70 text-sm font-medium block mb-1">Confirm new password</label>
+          <label htmlFor="confirm" className="text-cream/70 text-sm font-medium block mb-1">Confirm new password</label>
           <input
             id="confirm" className="input" type="password" autoComplete="new-password"
             value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required
           />
         </div>
-        {err && <div className="text-accent-red text-sm">{err}</div>}
+        {err && <div className="text-red-300 text-sm">{err}</div>}
         <button className="btn-primary w-full" disabled={loading}>{loading ? 'Saving…' : 'Change password'}</button>
       </form>
       <div className="text-center mt-4">
-        <Link to="/forgot-password" className="text-clay/70 text-sm font-semibold hover:underline">Request a new link</Link>
+        <Link to="/forgot-password" className="text-cream/70 text-sm font-semibold hover:underline">Request a new link</Link>
       </div>
     </AuthPage>
   );
