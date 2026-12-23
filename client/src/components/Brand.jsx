@@ -1,11 +1,16 @@
+import logoEmblem from '../assets/logo-emblem.png';
+
 export default function Brand({ compact = false }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="relative">
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-accent-red via-accent-orange to-accent-yellow flex items-center justify-center shadow-warm">
-          <span className="font-display font-extrabold text-cream text-xl leading-none">DM</span>
-        </div>
-        <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-accent-green border-2 border-charcoal-800"></div>
+      <div className="shrink-0 rounded-xl bg-white p-1 shadow-warm">
+        <img
+          src={logoEmblem}
+          alt=""
+          width="432"
+          height="296"
+          className={`block h-auto ${compact ? 'w-14' : 'w-[72px]'}`}
+        />
       </div>
       {!compact && (
         <div>
