@@ -38,10 +38,12 @@ router.get('/me', authRequired, async (req, res) => {
   const week_start = req.query.week_start || defaultWeek;
 
   const rows = await db.query(
-    `SELECT id, day_of_week, available, shift_type, start_time, end_time, notes, status, schedule_id
-       FROM availability
-      WHERE employee_id = $1 AND week_start = $2
-      ORDER BY day_of_week`,
+    `SELECT a.id, a.day_of_week, a.available, a.shift_type, a.start_time, a.end_time, a.notes, a.status,
+            a.schedule_id, s.shift_type AS approved_type
+       FROM availability a
+       LEFT JOIN schedules s ON s.id = a.schedule_id
+      WHERE a.employee_id = $1 AND a.week_start = $2
+      ORDER BY a.day_of_week`,
     [req.user.employeeId, week_start],
   );
   res.json({ week_start, days: rows });
@@ -51,9 +53,10 @@ router.get('/me', authRequired, async (req, res) => {
 router.get('/all', authRequired, adminOnly, async (req, res) => {
   const week_start = mondayOf(req.query.week_start || new Date().toISOString().slice(0, 10));
   const rows = await db.query(
-    `SELECT a.*, e.full_name, e.id AS emp_id
+    `SELECT a.*, e.full_name, e.id AS emp_id, s.shift_type AS approved_type
        FROM availability a
        JOIN employees e ON e.id = a.employee_id
+       LEFT JOIN schedules s ON s.id = a.schedule_id
       WHERE a.week_start = $1
       ORDER BY e.full_name, a.day_of_week`,
     [week_start],
@@ -149,8 +152,11 @@ router.post('/', authRequired, async (req, res) => {
 // Admin: approve or reject a single day's submitted availability.
 // Approving creates (or refreshes) a matching row in `schedules` so the
 // shift immediately shows up on the schedule. Rejecting removes it.
+// When the employee offered both shifts, approved_type picks which to schedule
+// ('lunch' | 'dinner' | 'both'). The availability row keeps what they offered;
+// what was approved lives on the linked schedule.
 router.patch('/:id/status', authRequired, adminOnly, async (req, res) => {
-  const { status } = req.body || {};
+  const { status, approved_type } = req.body || {};
   if (!['approved', 'rejected'].includes(status)) {
     return res.status(400).json({ error: "status must be 'approved' or 'rejected'" });
   }
@@ -161,7 +167,11 @@ router.patch('/:id/status', authRequired, adminOnly, async (req, res) => {
     return res.status(400).json({ error: 'Employee marked themselves unavailable that day — nothing to approve' });
   }
 
+  const approvedType = approved_type || row.shift_type;
   if (status === 'approved') {
+    if (!SHIFT_TYPES.includes(approvedType) || (row.shift_type !== 'both' && approvedType !== row.shift_type)) {
+      return res.status(400).json({ error: 'You can only approve a shift the employee offered.' });
+    }
     const closed = await closedMessage(addDaysIso(row.week_start, row.day_of_week));
     if (closed) return res.status(400).json({ error: closed });
   }
@@ -176,23 +186,24 @@ router.patch('/:id/status', authRequired, adminOnly, async (req, res) => {
     }
   } else {
     const shiftDate = addDaysIso(row.week_start, row.day_of_week);
+    const { start_time, end_time } = computeShiftTimes(shiftDate, approvedType);
     let scheduleId = row.schedule_id;
 
     if (scheduleId) {
       await db.run(
         `UPDATE schedules SET shift_date=$1, shift_type=$2, start_time=$3, end_time=$4, status='scheduled' WHERE id=$5`,
-        [shiftDate, row.shift_type, row.start_time, row.end_time, scheduleId],
+        [shiftDate, approvedType, start_time, end_time, scheduleId],
       );
     } else {
       const result = await db.run(
         `INSERT INTO schedules (employee_id, shift_date, shift_type, start_time, end_time, break_minutes, position, notes, status)
          VALUES ($1, $2, $3, $4, $5, 0, NULL, 'Approved from availability', 'scheduled')`,
-        [row.employee_id, shiftDate, row.shift_type, row.start_time, row.end_time],
+        [row.employee_id, shiftDate, approvedType, start_time, end_time],
       );
       scheduleId = db.client === 'pg'
         ? (await db.get(
             `SELECT id FROM schedules WHERE employee_id=$1 AND shift_date=$2 AND start_time=$3 ORDER BY id DESC LIMIT 1`,
-            [row.employee_id, shiftDate, row.start_time],
+            [row.employee_id, shiftDate, start_time],
           )).id
         : result.lastID;
     }

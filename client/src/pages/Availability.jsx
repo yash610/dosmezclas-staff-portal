@@ -4,8 +4,16 @@ import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { addDays, initialWeek, weekOf, isoDate, mondayOf, DAY_NAMES, shiftTimeLabel, SHIFT_TYPE_LABEL } from '../lib/dates.js';
 import Badge from '../components/Badge.jsx';
+import Modal from '../components/Modal.jsx';
 
 const SHIFT_LABELS = SHIFT_TYPE_LABEL;
+
+// "Lunch only" when just part of a "both" offer was approved, else ''.
+function partialLabel(row) {
+  const partial = row.status === 'approved' && row.shift_type === 'both'
+    && row.approved_type && row.approved_type !== 'both';
+  return partial ? `${SHIFT_LABELS[row.approved_type]} only` : '';
+}
 
 // ISO date of day i (0=Mon..6=Sun) in the week.
 function dateAt(weekStart, i) {
@@ -32,6 +40,8 @@ function AdminAvailability() {
   const [grid, setGrid] = useState({});
   const [employees, setEmployees] = useState([]);
   const [busyId, setBusyId] = useState(null);
+  const [choosing, setChoosing] = useState(null); // 'both' submission being approved
+  const [err, setErr] = useState('');
   const closed = useClosures(weekStart);
 
   function shiftWeek(delta) {
@@ -61,14 +71,22 @@ function AdminAvailability() {
 
   useEffect(load, [weekStart, employees]);
 
-  async function decide(row, status) {
-    setBusyId(row.id);
+  async function decide(row, status, approvedType) {
+    setBusyId(row.id); setErr('');
     try {
-      await api.patch(`/api/availability/${row.id}/status`, { status });
+      await api.patch(`/api/availability/${row.id}/status`, { status, approved_type: approvedType });
+      setChoosing(null);
       load();
+    } catch (e) {
+      setErr(e.message);
     } finally {
       setBusyId(null);
     }
+  }
+
+  // Someone who offered both shifts: ask which to schedule before approving.
+  function approve(row) {
+    if (row.shift_type === 'both') { setErr(''); setChoosing(row); } else decide(row, 'approved');
   }
 
   const weekDates = DAY_NAMES.map((_, i) => {
@@ -92,6 +110,8 @@ function AdminAvailability() {
           <button className="btn-ghost" onClick={() => shiftWeek(1)}>Next →</button>
         </div>
       </div>
+
+      {err && !choosing && <div className="rounded-xl bg-accent-red text-white text-sm font-semibold px-4 py-3">{err}</div>}
 
       <div className="card overflow-x-auto">
         <table className="min-w-full text-sm">
@@ -143,11 +163,12 @@ function AdminAvailability() {
                             <div className="text-clay/60 text-xs">{shiftTimeLabel(day.shift_type, dateAt(weekStart, i))}</div>
                             {day.notes && <div className="text-clay/40 text-xs italic">{day.notes}</div>}
                             <div><Badge status={day.status} /></div>
+                            {partialLabel(day) && <div className="text-clay text-xs font-semibold">{partialLabel(day)}</div>}
                             {day.status === 'pending' && (
                               <div className="flex items-center justify-center gap-1.5 pt-1">
                                 <button
                                   disabled={busyId === day.id}
-                                  onClick={() => decide(day, 'approved')}
+                                  onClick={() => approve(day)}
                                   className="text-xs px-2 py-1 rounded-full bg-accent-green/15 text-accent-green font-semibold hover:bg-accent-green/25 disabled:opacity-50"
                                 >Approve</button>
                                 <button
@@ -167,7 +188,7 @@ function AdminAvailability() {
                             {day.status === 'rejected' && (
                               <button
                                 disabled={busyId === day.id}
-                                onClick={() => decide(day, 'approved')}
+                                onClick={() => approve(day)}
                                 className="text-xs px-2 py-1 rounded-full border border-clay/20 text-clay/60 hover:border-clay/50 disabled:opacity-50"
                               >Approve anyway</button>
                             )}
@@ -184,6 +205,35 @@ function AdminAvailability() {
           </tbody>
         </table>
       </div>
+
+      <Modal
+        open={choosing !== null}
+        onClose={() => setChoosing(null)}
+        title="Which shift do you want to approve?"
+        footer={<button className="btn-ghost" onClick={() => setChoosing(null)}>Cancel</button>}
+      >
+        {err && <div className="text-accent-red text-sm">{err}</div>}
+        {choosing && (
+          <>
+            <p className="text-clay/70 text-sm">
+              {choosing.full_name} is available for both lunch and dinner on{' '}
+              {new Date(dateAt(choosing.week_start, choosing.day_of_week) + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.
+            </p>
+            {choosing.notes && <p className="text-clay/70 text-sm italic">"{choosing.notes}"</p>}
+            {[['lunch', 'Lunch only'], ['dinner', 'Dinner only'], ['both', 'Both lunch and dinner']].map(([type, label]) => (
+              <button
+                key={type}
+                disabled={busyId === choosing.id}
+                onClick={() => decide(choosing, 'approved', type)}
+                className="w-full flex items-center justify-between gap-3 rounded-2xl border border-clay/20 bg-cream-200 px-4 py-3 text-left text-clay hover:border-accent-orange hover:bg-white disabled:opacity-50"
+              >
+                <span className="font-semibold">{label}</span>
+                <span className="text-sm text-clay/60 whitespace-nowrap">{shiftTimeLabel(type, dateAt(choosing.week_start, choosing.day_of_week))}</span>
+              </button>
+            ))}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }
@@ -212,7 +262,7 @@ function EmployeeAvailability() {
         const next = DAY_NAMES.map((_, i) => {
           const row = res.days.find((d) => d.day_of_week === i);
           return row
-            ? { day_of_week: i, shift_type: row.available ? row.shift_type : null, notes: row.notes || '', status: row.status }
+            ? { day_of_week: i, shift_type: row.available ? row.shift_type : null, notes: row.notes || '', status: row.status, approved_type: row.approved_type, saved_type: row.shift_type }
             : { day_of_week: i, shift_type: null, notes: '', status: null };
         });
         setDays(next);
@@ -240,7 +290,7 @@ function EmployeeAvailability() {
         setDays(DAY_NAMES.map((_, i) => {
           const row = res.days.find((d) => d.day_of_week === i);
           return row
-            ? { day_of_week: i, shift_type: row.available ? row.shift_type : null, notes: row.notes || '', status: row.status }
+            ? { day_of_week: i, shift_type: row.available ? row.shift_type : null, notes: row.notes || '', status: row.status, approved_type: row.approved_type, saved_type: row.shift_type }
             : { day_of_week: i, shift_type: null, notes: '', status: null };
         }));
       }
@@ -291,8 +341,11 @@ function EmployeeAvailability() {
                 ))}
               </div>
 
-              <div className="col-span-6 sm:col-span-3 text-xs text-clay/50">
+              <div className="col-span-6 sm:col-span-2 text-xs text-clay/50">
                 {row.shift_type ? shiftTimeLabel(row.shift_type, dateAt(weekStart, i)) : '—'}
+                {row.shift_type === row.saved_type && partialLabel(row) && (
+                  <div className="text-clay font-semibold">Approved: {partialLabel(row)}</div>
+                )}
               </div>
 
               <input
@@ -301,7 +354,7 @@ function EmployeeAvailability() {
                 value={row.notes || ''} onChange={(e) => update(i, { notes: e.target.value })}
               />
 
-              <div className="col-span-12 sm:col-span-1 flex justify-end">
+              <div className="col-span-12 sm:col-span-2 flex justify-end">
                 {row.status && <Badge status={row.status} />}
               </div>
             </div>
