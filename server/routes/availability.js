@@ -186,7 +186,7 @@ router.patch('/:id/status', authRequired, adminOnly, async (req, res) => {
     } else {
       const result = await db.run(
         `INSERT INTO schedules (employee_id, shift_date, shift_type, start_time, end_time, break_minutes, position, notes, status)
-         VALUES ($1, $2, $3, $4, $5, 30, NULL, 'Approved from availability', 'scheduled')`,
+         VALUES ($1, $2, $3, $4, $5, 0, NULL, 'Approved from availability', 'scheduled')`,
         [row.employee_id, shiftDate, row.shift_type, row.start_time, row.end_time],
       );
       scheduleId = db.client === 'pg'

@@ -144,6 +144,9 @@ export default function Employees() {
             <label className="text-clay/70 text-sm font-medium block mb-1">Role</label>
             <select className="input" value={form.role_id} onChange={(e) => setForm({...form, role_id: e.target.value ? Number(e.target.value) : ''})}>
               <option value="">— Select —</option>
+              {editing?.role_id && !roles.some((r) => r.id === editing.role_id) && (
+                <option value={editing.role_id}>{editing.role_name}</option>
+              )}
               {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
           </div>

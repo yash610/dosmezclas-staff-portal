@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { addDays, initialWeek, isoDate, mondayOf, weekDays, hoursBetween, shiftTimeLabel, lunchEndFor, timeRange } from '../lib/dates.js';
 import Modal from '../components/Modal.jsx';
-import { POSITIONS } from '../lib/positions.js';
+import { positionOptions } from '../lib/positions.js';
 
 const SHIFT_TYPES = [
   { value: 'lunch', label: 'Lunch' },
@@ -44,7 +44,7 @@ function sectionTimes(shift, section) {
 
 const blankShift = {
   employee_id: '', shift_date: '', shift_type: 'dinner',
-  break_hours: 0, break_mins: 30, position: '', notes: '',
+  break_hours: 0, break_mins: 0, position: '', notes: '',
 };
 
 function ClosedNotice({ label, className }) {
@@ -338,7 +338,7 @@ export default function Schedule() {
             <label className="text-clay/70 text-sm font-medium block mb-1">Position</label>
             <select className="input" value={form.position} onChange={(e) => setForm({...form, position: e.target.value})}>
               <option value="">— Select position —</option>
-              {POSITIONS.map((p) => <option key={p} value={p}>{p}</option>)}
+              {positionOptions(form.position).map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           </div>
           <div className="col-span-2">

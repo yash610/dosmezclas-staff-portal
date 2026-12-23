@@ -3,6 +3,7 @@
 // (autoincrement, boolean defaults, IF NOT EXISTS on triggers, etc.).
 
 const db = require('./index');
+const { POSITIONS } = require('../lib/positions');
 const { NEW_HOURS_FROM, computeShiftTimes, mondayOfIso } = require('../lib/shiftTimes');
 
 const isPg = db.client === 'pg';
@@ -46,7 +47,7 @@ const statements = [
     shift_type TEXT,
     start_time TEXT NOT NULL,
     end_time TEXT NOT NULL,
-    break_minutes INTEGER DEFAULT 30,
+    break_minutes INTEGER DEFAULT 0,
     position TEXT,
     notes TEXT,
     status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','completed','cancelled','swapped')),
@@ -119,8 +120,6 @@ const statements = [
   `CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, id)`,
 ];
 
-const defaultRoles = ['Waiter', 'Bartender', 'Manager', 'Chipper', 'Cook', 'Dishwasher'];
-
 // Adds a column to an already-existing table. Safe to call every time
 // migrate() runs — if the column is already there this just fails quietly,
 // which is how we upgrade a live database without a real migration tool.
@@ -179,11 +178,16 @@ async function migrate() {
 
   await applyNewHours();
 
-  // Seed default roles if not present
-  for (const name of defaultRoles) {
+  // Add any missing positions. Retired ones stay in the table so employees
+  // who still have them keep their role.
+  const existing = new Set((await db.query(`SELECT name FROM roles`)).map((r) => r.name));
+  for (const name of POSITIONS) {
+    if (existing.has(name)) continue;
     try {
-      await db.run(`INSERT INTO roles (name) SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = $1)`, [name]);
-    } catch (_) {}
+      await db.run(`INSERT INTO roles (name) VALUES ($1)`, [name]);
+    } catch (_) {
+      // Another instance starting at the same time added it first.
+    }
   }
 }
 

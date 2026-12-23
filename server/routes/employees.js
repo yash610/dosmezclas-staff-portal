@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { authRequired, adminOnly } = require('../middleware/auth');
+const { POSITIONS } = require('../lib/positions');
 
 const router = express.Router();
 
@@ -23,8 +24,8 @@ router.get('/', authRequired, adminOnly, async (req, res) => {
 });
 
 router.get('/roles', authRequired, async (_req, res) => {
-  const rows = await db.query(`SELECT id, name FROM roles ORDER BY name`, []);
-  res.json(rows);
+  const rows = await db.query(`SELECT id, name FROM roles`, []);
+  res.json(POSITIONS.map((p) => rows.find((r) => r.name === p)).filter(Boolean));
 });
 
 // Get a single employee

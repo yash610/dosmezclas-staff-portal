@@ -124,7 +124,7 @@ router.patch('/:id/decide', authRequired, adminOnly, async (req, res) => {
     } else if (reqRow.type === 'extra') {
       await db.run(
         `INSERT INTO schedules (employee_id, shift_date, start_time, end_time, break_minutes, position, notes, status)
-         VALUES ($1, $2, $3, $4, 30, $5, $6, 'scheduled')`,
+         VALUES ($1, $2, $3, $4, 0, $5, $6, 'scheduled')`,
         [
           reqRow.requester_id, reqRow.shift_date, reqRow.start_time, reqRow.end_time,
           reqRow.position, `From request #${reqRow.id}`,

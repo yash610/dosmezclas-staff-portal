@@ -122,7 +122,7 @@ router.post('/', authRequired, adminOnly, async (req, res) => {
   const result = await db.run(
     `INSERT INTO schedules (employee_id, shift_date, shift_type, start_time, end_time, break_minutes, position, notes, status, employee_approval)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'scheduled', $9)`,
-    [employee_id, shift_date, shift_type, start_time, end_time, break_minutes ?? 30, position || null, notes || null, employeeApproval],
+    [employee_id, shift_date, shift_type, start_time, end_time, break_minutes ?? 0, position || null, notes || null, employeeApproval],
   );
   const id = db.client === 'pg'
     ? (await db.get(`SELECT id FROM schedules WHERE employee_id=$1 AND shift_date=$2 AND start_time=$3 ORDER BY id DESC LIMIT 1`, [employee_id, shift_date, start_time])).id
