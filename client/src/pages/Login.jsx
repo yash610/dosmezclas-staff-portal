@@ -52,6 +52,9 @@ export default function Login() {
                 value={password} onChange={(e)=>setPassword(e.target.value)} required
               />
             </div>
+            <div className="text-right">
+              <Link to="/forgot-password" className="text-accent-red text-sm font-semibold hover:underline">Forgot password?</Link>
+            </div>
             {err && <div className="text-accent-red text-sm">{err}</div>}
             <button className="btn-primary w-full" disabled={loading}>
               {loading ? 'Signing in…' : 'Sign in'}

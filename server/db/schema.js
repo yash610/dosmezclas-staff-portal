@@ -99,6 +99,16 @@ const statements = [
     notes TEXT
   )`,
 
+  // Forgot-password links. Times are ISO strings so both engines compare them.
+  `CREATE TABLE IF NOT EXISTS password_resets (
+    id ${pkAuto},
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL
+  )`,
+
   // One-off closures such as holidays. Mondays are always closed (lib/closures.js).
   `CREATE TABLE IF NOT EXISTS closed_days (
     closed_date TEXT PRIMARY KEY,

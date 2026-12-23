@@ -5,6 +5,7 @@ const cors = require('cors');
 const { migrate } = require('./db/schema');
 
 const authRoutes = require('./routes/auth');
+const passwordResetRoutes = require('./routes/passwordReset');
 const employeeRoutes = require('./routes/employees');
 const scheduleRoutes = require('./routes/schedules');
 const availabilityRoutes = require('./routes/availability');
@@ -25,6 +26,7 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'Dos Mezclas Scheduler' }));
 
 app.use('/api/auth', authRoutes);
+app.use('/api/auth', passwordResetRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/schedules', scheduleRoutes);
 app.use('/api/availability', availabilityRoutes);

@@ -96,6 +96,10 @@ Demo credentials after seeding: `manager@dosmezclas.com / admin123` and `maria@d
 | `JWT_SECRET` | Yes | Long random string — sign auth tokens |
 | `ADMIN_REGISTRATION_CODE` | Yes | Secret code required to register as manager |
 | `CORS_ORIGIN` | Yes (prod) | Frontend URL(s), comma-separated |
+| `SMTP_HOST` | For password reset | `smtp.hostinger.com` |
+| `SMTP_USER` | For password reset | Full email address that sends the emails |
+| `SMTP_PASS` | For password reset | Password of that mailbox |
+| `APP_URL` | For password reset | Frontend URL used in the reset link |
 | `PORT` | No | Defaults to 4000 |
 
 ### `client/`
