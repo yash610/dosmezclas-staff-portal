@@ -8,7 +8,7 @@ export default function Modal({ open, title, onClose, children, footer }) {
           <button onClick={onClose} className="text-clay/50 hover:text-clay text-2xl leading-none">×</button>
         </div>
         <div className="space-y-3">{children}</div>
-        {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
+        {footer && <div className="mt-6 flex justify-end gap-2 [&_.btn-ghost]:text-clay [&_.btn-ghost]:border-clay/30 [&_.btn-ghost]:shadow-none">{footer}</div>}
       </div>
     </div>
   );

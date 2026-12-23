@@ -18,7 +18,13 @@ export function mondayOf(date = new Date()) {
 // Week to open first: ?week=YYYY-MM-DD from a notification link, else this week.
 export function initialWeek(searchParams) {
   const w = searchParams.get('week');
-  return /^\d{4}-\d{2}-\d{2}$/.test(w || '') ? w : isoDate(mondayOf());
+  return weekOf(w);
+}
+
+// Monday of the week containing an ISO date (this week if it isn't a date).
+export function weekOf(iso) {
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(iso || '');
+  return isoDate(mondayOf(valid ? new Date(iso + 'T00:00:00') : new Date()));
 }
 
 export function addDays(date, n) {

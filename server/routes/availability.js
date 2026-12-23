@@ -7,6 +7,7 @@ const {
   weekdayLabelFromAvailabilityIndex,
 } = require('../lib/shiftTimes');
 const { notifyAdmins, shiftLabel, dateLabel } = require('../lib/notify');
+const { closuresForWeek, closedMessage } = require('../lib/closures');
 
 const router = express.Router();
 
@@ -89,9 +90,11 @@ router.post('/', authRequired, async (req, res) => {
   // What to tell the managers once everything is saved.
   const changes = [];
   let isUpdate = false;
+  const closedDays = new Set((await closuresForWeek(ws)).map((c) => c.day_of_week));
 
   for (const d of days) {
     const { day_of_week, notes } = d;
+    if (closedDays.has(Number(day_of_week))) continue; // closed: nothing to submit
     const shiftType = normalizeShiftType(d.shift_type);
     const available = shiftType ? 1 : 0; // node:sqlite can't bind raw booleans; 1/0 works on both engines
     const weekday = weekdayLabelFromAvailabilityIndex(day_of_week);
@@ -158,6 +161,11 @@ router.patch('/:id/status', authRequired, adminOnly, async (req, res) => {
   if (!row) return res.status(404).json({ error: 'Not found' });
   if (!row.available || !row.shift_type) {
     return res.status(400).json({ error: 'Employee marked themselves unavailable that day — nothing to approve' });
+  }
+
+  if (status === 'approved') {
+    const closed = await closedMessage(addDaysIso(row.week_start, row.day_of_week));
+    if (closed) return res.status(400).json({ error: closed });
   }
 
   if (status === 'rejected') {

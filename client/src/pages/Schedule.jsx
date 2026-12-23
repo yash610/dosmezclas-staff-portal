@@ -41,6 +41,15 @@ const blankShift = {
   break_hours: 0, break_mins: 30, position: '', notes: '',
 };
 
+function ClosedNotice({ label, className }) {
+  return (
+    <div className={`rounded-2xl border border-white/10 bg-black/20 px-2 py-4 flex flex-col items-center justify-center text-center ${className}`}>
+      <div className="text-cream/70 text-sm font-bold uppercase tracking-wider">Closed</div>
+      {label && <div className="text-cream/50 text-xs mt-1 break-words max-w-full">{label}</div>}
+    </div>
+  );
+}
+
 export default function Schedule() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -52,9 +61,16 @@ export default function Schedule() {
   const [form, setForm] = useState(blankShift);
   const [shiftErr, setShiftErr] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [closures, setClosures] = useState({}); // ISO date -> { label, permanent }
+  const [closing, setClosing] = useState(null); // ISO date being marked closed
+  const [closeLabel, setCloseLabel] = useState('');
+  const [closeErr, setCloseErr] = useState('');
 
   function load() {
     api.get(`/api/schedules?week=${weekStart}`).then(setData);
+    api.get(`/api/closures?week=${weekStart}`)
+      .then((res) => setClosures(Object.fromEntries((res.days || []).map((c) => [c.date, c]))))
+      .catch(() => {});
   }
   useEffect(() => { load(); }, [weekStart]);
   useEffect(() => { if (isAdmin) api.get('/api/employees').then(setEmployees); }, [isAdmin]);
@@ -72,7 +88,10 @@ export default function Schedule() {
   }
 
   function startNew(dateIso, shiftType = 'dinner') {
-    setForm({ ...blankShift, shift_date: dateIso || days[0].iso, employee_id: employees[0]?.id || '', shift_type: shiftType });
+    // From the top button, start on the next open day of the week being viewed.
+    const open = days.filter((d) => !closures[d.iso]);
+    const firstOpen = open.find((d) => d.iso >= isoDate()) || open[0] || days[0];
+    setForm({ ...blankShift, shift_date: dateIso || firstOpen.iso, employee_id: employees[0]?.id || '', shift_type: shiftType });
     setEditing('new'); setShiftErr('');
   }
   function startEdit(s) {
@@ -92,12 +111,30 @@ export default function Schedule() {
     if (!form.employee_id || !form.shift_date || !form.shift_type) { setShiftErr('Employee, date, and shift type are required.'); return; }
     const payload = { ...form, break_minutes: form.break_hours * 60 + form.break_mins };
     delete payload.break_hours; delete payload.break_mins;
-    if (editing === 'new') {
-      await api.post('/api/schedules', payload);
-    } else {
-      await api.patch(`/api/schedules/${editing.id}`, payload);
-    }
-    setEditing(null); load();
+    try {
+      if (editing === 'new') {
+        await api.post('/api/schedules', payload);
+      } else {
+        await api.patch(`/api/schedules/${editing.id}`, payload);
+      }
+      setEditing(null); load();
+    } catch (e) { setShiftErr(e.message); }
+  }
+
+  function startClose(iso) { setClosing(iso); setCloseLabel(''); setCloseErr(''); }
+  async function confirmClose() {
+    setCloseErr('');
+    try {
+      await api.post('/api/closures', {
+        date: closing, label: closeLabel, remove_shifts: (grouped[closing] || []).length > 0,
+      });
+      setClosing(null); load();
+    } catch (e) { setCloseErr(e.message); load(); }
+  }
+  async function reopen(iso) {
+    if (!confirm('Reopen this day? Removed shifts are not restored.')) return;
+    await api.del(`/api/closures/${iso}`);
+    load();
   }
   async function remove() {
     if (!confirm('Delete this shift?')) return;
@@ -137,17 +174,33 @@ export default function Schedule() {
 
       {/* Subgrid keeps the lunch/dinner divider at the same height across all days */}
       <div className="grid grid-cols-1 md:grid-cols-7 md:grid-rows-[auto_auto_1fr] gap-3 md:gap-y-0">
-        {days.map((d) => (
+        {days.map((d) => {
+          const closed = closures[d.iso];
+          const dayShifts = grouped[d.iso] || [];
+          return (
           <div key={d.iso} className="card-dark md:p-3 md:row-span-3 md:grid md:grid-cols-[minmax(0,1fr)] md:grid-rows-subgrid">
+            <div>
             <div className="flex items-baseline justify-between mb-2">
               <div>
                 <div className="text-cream/60 text-xs uppercase tracking-wider">{d.label}</div>
                 <div className="font-display text-2xl text-cream">{d.day}</div>
               </div>
-              <div className="text-cream/40 text-xs">{d.month}</div>
+              <div className="text-right">
+                <div className="text-cream/40 text-xs">{d.month}</div>
+                {isAdmin && !closed && (
+                  <button onClick={() => startClose(d.iso)} className="mt-1 text-[11px] text-cream/50 underline underline-offset-2 hover:text-cream">Close day</button>
+                )}
+                {isAdmin && closed && !closed.permanent && (
+                  <button onClick={() => reopen(d.iso)} className="mt-1 text-[11px] text-cream/50 underline underline-offset-2 hover:text-cream">Reopen</button>
+                )}
+              </div>
             </div>
-            {SECTIONS.map((section) => {
-              const shifts = (grouped[d.iso] || []).filter((s) => inSection(s, section.value));
+            {/* Shifts saved before the day was closed stay visible below this */}
+            {closed && dayShifts.length > 0 && <ClosedNotice label={closed.label} className="mb-3" />}
+            </div>
+            {closed && !dayShifts.length && <ClosedNotice label={closed.label} className="md:row-span-2" />}
+            {(!closed || dayShifts.length > 0) && SECTIONS.map((section) => {
+              const shifts = dayShifts.filter((s) => inSection(s, section.value));
               return (
                 <div
                   key={section.value}
@@ -211,7 +264,7 @@ export default function Schedule() {
                       </div>
                     );
                   })}
-                  {isAdmin && (
+                  {isAdmin && !closed && (
                     <button
                       onClick={() => startNew(d.iso, section.value)}
                       className="w-full rounded-2xl py-2 text-cream/40 hover:text-cream hover:bg-white/5 text-xs"
@@ -225,8 +278,30 @@ export default function Schedule() {
               );
             })}
           </div>
-        ))}
+          );
+        })}
       </div>
+
+      <Modal
+        open={closing !== null}
+        onClose={() => setClosing(null)}
+        title={closing ? `Close ${new Date(closing + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}` : ''}
+        footer={<>
+          <button className="btn-ghost" onClick={() => setClosing(null)}>Cancel</button>
+          <button className="btn-danger" onClick={confirmClose}>
+            {(grouped[closing] || []).length ? 'Close day and remove shifts' : 'Close day'}
+          </button>
+        </>}
+      >
+        {closeErr && <div className="text-accent-red text-sm mb-3">{closeErr}</div>}
+        {(grouped[closing] || []).length > 0 && (
+          <div className="text-sm text-white font-semibold bg-accent-orange rounded-xl px-3 py-2 mb-3">
+            Already scheduled: {[...new Set(grouped[closing].map((s) => s.full_name))].join(', ')}. Their shifts that day will be removed and they will be notified.
+          </div>
+        )}
+        <label className="text-clay/70 text-sm font-medium block mb-1">Reason (optional, staff will see it)</label>
+        <input className="input" maxLength={60} placeholder="Christmas, Thanksgiving, July 4th" value={closeLabel} onChange={(e) => setCloseLabel(e.target.value)} />
+      </Modal>
 
       <Modal
         open={editing !== null}

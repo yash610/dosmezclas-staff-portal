@@ -42,8 +42,11 @@ export default function Requests() {
   }
 
   async function decide(id, decision) {
-    await api.patch(`/api/requests/${id}/decide`, { decision });
-    load();
+    setErr('');
+    try {
+      await api.patch(`/api/requests/${id}/decide`, { decision });
+      load();
+    } catch (e) { setErr(e.message); }
   }
 
   return (
@@ -62,6 +65,8 @@ export default function Requests() {
           )}
         </div>
       </div>
+
+      {err && !creating && <div className="rounded-xl bg-accent-red text-white text-sm font-semibold px-4 py-3">{err}</div>}
 
       <div className="flex gap-2 flex-wrap">
         {['pending','approved','rejected','all'].map((s) => (

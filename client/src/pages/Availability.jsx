@@ -2,10 +2,23 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { initialWeek, isoDate, mondayOf, DAY_NAMES, shiftTimeLabel, SHIFT_TYPE_LABEL } from '../lib/dates.js';
+import { initialWeek, weekOf, isoDate, mondayOf, DAY_NAMES, shiftTimeLabel, SHIFT_TYPE_LABEL } from '../lib/dates.js';
 import Badge from '../components/Badge.jsx';
 
 const SHIFT_LABELS = SHIFT_TYPE_LABEL;
+
+// Closed days for the week, keyed by day index (0=Mon..6=Sun).
+function useClosures(weekStart) {
+  const [closed, setClosed] = useState({});
+  useEffect(() => {
+    let current = true;
+    api.get(`/api/closures?week=${weekStart}`)
+      .then((res) => { if (current) setClosed(Object.fromEntries((res.days || []).map((c) => [c.day_of_week, c]))); })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [weekStart]);
+  return closed;
+}
 
 // ─── Admin view ───────────────────────────────────────────────────────────────
 function AdminAvailability() {
@@ -14,6 +27,7 @@ function AdminAvailability() {
   const [grid, setGrid] = useState({});
   const [employees, setEmployees] = useState([]);
   const [busyId, setBusyId] = useState(null);
+  const closed = useClosures(weekStart);
 
   function shiftWeek(delta) {
     const d = new Date(weekStart + 'T00:00:00');
@@ -69,7 +83,7 @@ function AdminAvailability() {
         </div>
         <div className="flex items-center gap-2">
           <button className="btn-ghost" onClick={() => shiftWeek(-1)}>← Prev</button>
-          <input type="date" className="input" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} />
+          <input type="date" className="input" value={weekStart} onChange={(e) => e.target.value && setWeekStart(weekOf(e.target.value))} />
           <button className="btn-ghost" onClick={() => shiftWeek(1)}>Next →</button>
         </div>
       </div>
@@ -97,6 +111,14 @@ function AdminAvailability() {
                 <tr key={emp.id} className="border-b border-clay/5 last:border-0">
                   <td className="py-3 px-3 font-semibold text-clay align-top">{emp.full_name}</td>
                   {DAY_NAMES.map((_, i) => {
+                    if (closed[i]) {
+                      return (
+                        <td key={i} className="py-3 px-3 text-center align-top bg-clay/5">
+                          <span className="text-clay/50 text-xs font-semibold">Closed</span>
+                          {closed[i].label && <div className="text-clay/40 text-xs">{closed[i].label}</div>}
+                        </td>
+                      );
+                    }
                     const day = empData.days[i];
                     if (!day) {
                       return (
@@ -177,6 +199,7 @@ function EmployeeAvailability() {
   const [weekStart, setWeekStart] = useState(isoDate(mondayOf()));
   const [days, setDays] = useState(emptyDays);
   const [saved, setSaved] = useState(false);
+  const closed = useClosures(weekStart);
 
   useEffect(() => {
     api.get(`/api/availability/me?week_start=${weekStart}`).then((res) => {
@@ -202,7 +225,7 @@ function EmployeeAvailability() {
     setSaved(false);
     await api.post('/api/availability', {
       week_start: weekStart,
-      days: days.map(({ day_of_week, shift_type, notes }) => ({ day_of_week, shift_type, notes })),
+      days: days.filter((d) => !closed[d.day_of_week]).map(({ day_of_week, shift_type, notes }) => ({ day_of_week, shift_type, notes })),
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -230,13 +253,20 @@ function EmployeeAvailability() {
         <div className="flex items-end justify-between flex-wrap gap-3 mb-4">
           <div>
             <label className="text-clay/70 text-sm font-medium block mb-1">Week starting</label>
-            <input type="date" className="input" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} />
+            <input type="date" className="input" value={weekStart} onChange={(e) => e.target.value && setWeekStart(weekOf(e.target.value))} />
           </div>
           {saved && <span className="badge-green">Saved ✓</span>}
         </div>
 
         <div className="space-y-2">
-          {days.map((row, i) => (
+          {days.map((row, i) => closed[i] ? (
+            <div key={i} className="grid grid-cols-12 gap-2 items-center bg-clay/10 rounded-2xl px-3 py-3">
+              <div className="col-span-3 sm:col-span-2 font-display text-lg text-clay/50">{DAY_NAMES[i]}</div>
+              <div className="col-span-9 sm:col-span-10 text-sm font-semibold text-clay/50">
+                Closed{closed[i].label ? `: ${closed[i].label}` : ''}
+              </div>
+            </div>
+          ) : (
             <div key={i} className="grid grid-cols-12 gap-2 items-center bg-cream-200 rounded-2xl px-3 py-3">
               <div className="col-span-3 sm:col-span-2 font-display text-lg text-clay">{DAY_NAMES[i]}</div>
 

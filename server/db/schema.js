@@ -97,6 +97,13 @@ const statements = [
     notes TEXT
   )`,
 
+  // One-off closures such as holidays. Mondays are always closed (lib/closures.js).
+  `CREATE TABLE IF NOT EXISTS closed_days (
+    closed_date TEXT PRIMARY KEY,
+    label TEXT,
+    created_at TIMESTAMP DEFAULT ${now}
+  )`,
+
   `CREATE TABLE IF NOT EXISTS notifications (
     id ${pkAuto},
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

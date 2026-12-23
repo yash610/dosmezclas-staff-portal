@@ -11,6 +11,7 @@ const availabilityRoutes = require('./routes/availability');
 const requestRoutes = require('./routes/requests');
 const reportRoutes = require('./routes/reports');
 const notificationRoutes = require('./routes/notifications');
+const closureRoutes = require('./routes/closures');
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use('/api/availability', availabilityRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/closures', closureRoutes);
 
 app.use((err, _req, res, _next) => {
   console.error('[error]', err);

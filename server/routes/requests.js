@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { authRequired, adminOnly } = require('../middleware/auth');
 const { notifyAdmins, dateLabel } = require('../lib/notify');
+const { closedMessage } = require('../lib/closures');
 
 const router = express.Router();
 
@@ -40,6 +41,10 @@ router.post('/', authRequired, async (req, res) => {
   }
   if (type === 'extra' && (!shift_date || !start_time || !end_time)) {
     return res.status(400).json({ error: 'shift_date, start_time, end_time required for extra' });
+  }
+  if (type === 'extra') {
+    const closed = await closedMessage(shift_date);
+    if (closed) return res.status(400).json({ error: closed });
   }
 
   let resolved = { schedule_id: null, shift_date, start_time, end_time, position };
@@ -90,6 +95,10 @@ router.patch('/:id/decide', authRequired, adminOnly, async (req, res) => {
   const reqRow = await db.get(`SELECT * FROM shift_requests WHERE id = $1`, [req.params.id]);
   if (!reqRow) return res.status(404).json({ error: 'Not found' });
   if (reqRow.status !== 'pending') return res.status(400).json({ error: 'Already decided' });
+  if (decision === 'approved' && reqRow.type === 'extra') {
+    const closed = await closedMessage(reqRow.shift_date);
+    if (closed) return res.status(400).json({ error: closed });
+  }
 
   await db.run(
     `UPDATE shift_requests

@@ -9,6 +9,7 @@ const {
   availabilityDowFromIso,
 } = require('../lib/shiftTimes');
 const { notifyEmployee, notifyAdmins, clearShiftAlerts, shiftLabel, dateLabel } = require('../lib/notify');
+const { closedMessage } = require('../lib/closures');
 
 const router = express.Router();
 
@@ -114,6 +115,8 @@ router.post('/', authRequired, adminOnly, async (req, res) => {
   if (!employee_id || !shift_date || !SHIFT_TYPES.includes(shift_type)) {
     return res.status(400).json({ error: 'employee_id, shift_date, and a valid shift_type (lunch/dinner/both) are required' });
   }
+  const closed = await closedMessage(shift_date);
+  if (closed) return res.status(400).json({ error: closed });
   const { start_time, end_time } = computeShiftTimes(weekdayLabelFromIso(shift_date), shift_type);
   const employeeApproval = (await isMarkedOff(employee_id, shift_date)) ? 'pending' : null;
 
@@ -142,6 +145,11 @@ router.patch('/:id', authRequired, adminOnly, async (req, res) => {
     const current = await db.get(`SELECT * FROM schedules WHERE id = $1`, [req.params.id]);
     if (!current) return res.status(404).json({ error: 'Not found' });
     const effectiveDate = shift_date || current.shift_date;
+    // A shift can't be moved onto a closed day.
+    if (effectiveDate !== current.shift_date) {
+      const closed = await closedMessage(effectiveDate);
+      if (closed) return res.status(400).json({ error: closed });
+    }
     const effectiveType = shift_type || current.shift_type;
     const effectiveEmployee = employee_id || current.employee_id;
     const computed = computeShiftTimes(weekdayLabelFromIso(effectiveDate), effectiveType);
